@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const { AirplayDeviceManagement, cardOf, detailsOf, toPercent, formatText } = require('../../lib/device-management');
 const { DM_TEXTS } = require('../../lib/dm-texts');
-const { shortTarget, groupPlayers, satelliteDeviceOf } = require('../../lib/config');
+const { shortTarget, groupPlayers, satelliteDeviceOf, addRows, normalizeReceivers } = require('../../lib/config');
 
 const LANGS = ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn'];
 const SAT = 'assistant.0.satellites.Gast.controls.waveshare_voice_eb1614';
@@ -81,6 +81,16 @@ function fakeAdapter(over = {}) {
             return id === 'gast' ? 'iPhone 18 Pro Max' : null;
         },
         playerGroups: async () => ({ free: [], taken: [] }),
+        planned: [],
+        writtenRows: [],
+        planRows: async (/** @type {string[]} */ urlStates) => {
+            app.planned.push(urlStates);
+            const added = urlStates.length ? urlStates.map(u => u.split('.')[3]) : ['Arbeit', 'Bad-DG'];
+            return { rows: added.map(name => ({ name })), added };
+        },
+        writeRows: async (/** @type {any[]} */ rows) => {
+            app.writtenRows.push(rows);
+        },
         missingTargets: async (/** @type {any} */ cfg) => (cfg.id === 'kino' ? [cfg.urlState, cfg.volumeState] : []),
         getForeignObjectAsync: async (/** @type {string} */ id) => objects[id] ?? null,
         getForeignStateAsync: async (/** @type {string} */ id) => states[id] ?? null,
@@ -93,14 +103,24 @@ function fakeAdapter(over = {}) {
     return app;
 }
 
-/** A dm-utils action context that records what it shows. */
-function fakeContext() {
+/**
+ * A dm-utils action context that records what it shows.
+ *
+ * @param {{form?: any, confirm?: boolean}} [answers] - What the form returns, and the answer to a confirmation
+ */
+function fakeContext(answers = {}) {
     const shown = [];
     return {
         shown,
         showMessage: async (/** @type {any} */ text) => shown.push(['message', text]),
-        showForm: async (/** @type {any} */ schema, /** @type {any} */ options) =>
-            shown.push(['form', schema, options]),
+        showForm: async (/** @type {any} */ schema, /** @type {any} */ options) => {
+            shown.push(['form', schema, options]);
+            return answers.form;
+        },
+        showConfirmation: async (/** @type {any} */ text) => {
+            shown.push(['confirm', text]);
+            return answers.confirm !== false;
+        },
     };
 }
 
@@ -227,14 +247,13 @@ describe('Device Manager', () => {
         assert.deepEqual(app.ended, ['gast', 'kino']);
     });
 
-    it('instance action "Find players" lists the free devices left-aligned, a device of two adapters on one line', async () => {
+    it('instance action "Find players" offers a checkbox per player and adds the ticked ones (one per device)', async () => {
+        const bad = ['assistant.0.satellites.Bad.controls.p.url', 'satellite-display.0.satellites.bad.media.url'];
+        const flur = 'assistant.0.satellites.Flur.controls.p.url';
         const groups = {
             free: [
-                {
-                    ids: ['assistant.0.satellites.Bad.controls.p.url', 'satellite-display.0.satellites.bad.media.url'],
-                    sameAs: '',
-                },
-                { ids: ['assistant.0.satellites.Flur.controls.p.url'], sameAs: '' },
+                { ids: bad, sameAs: '' },
+                { ids: [flur], sameAs: '' },
             ],
             taken: [
                 {
@@ -243,34 +262,137 @@ describe('Device Manager', () => {
                 },
             ],
         };
-        const dm = new AirplayDeviceManagement(/** @type {any} */ (fakeAdapter({ playerGroups: async () => groups })));
+        const app = fakeAdapter({ playerGroups: async () => groups });
+        const dm = new AirplayDeviceManagement(/** @type {any} */ (app));
         const info = /** @type {any} */ (dm.getInstanceInfo());
         assert.deepEqual(
             info.actions.map(a => [a.id, a.icon]),
             [['findPlayers', 'search']],
         );
-        const ctx = fakeContext();
+        // both of the pair ticked: only the first is taken
+        const ctx = fakeContext({ form: { g0_0: true, g0_1: true, g1_0: true } });
         assert.deepEqual(await info.actions[0].handler(ctx), { refresh: false });
-        const [kind, schema] = ctx.shown[0];
+        const [kind, schema, options] = ctx.shown[0];
         assert.equal(kind, 'form');
+        assert.deepEqual(options.buttons, ['apply', 'cancel']);
         const items = /** @type {Record<string, any>} */ (schema.items);
-        assert.ok(Object.values(items).every(i => i.type === 'staticText'));
-        assert.equal(
-            items._p0.text.en,
-            'assistant.0.satellites.Bad.controls.p.url = satellite-display.0.satellites.bad.media.url (the same device)',
+        assert.equal(items._p0.text.en, `${bad[0]} = ${bad[1]} (the same device)`);
+        assert.deepEqual(
+            [items.g0_0, items.g0_1, items.g1_0].map(i => [i.type, i.label]),
+            [
+                ['checkbox', bad[0]],
+                ['checkbox', bad[1]],
+                ['checkbox', flur],
+            ],
         );
-        assert.equal(items._p0.style.textAlign, 'left');
-        assert.equal(items._p1.text, 'assistant.0.satellites.Flur.controls.p.url');
         assert.deepEqual(items._takenHint.text, DM_TEXTS.takenHint);
         assert.equal(
             items._t0.text.en,
             'assistant.0.satellites.Mobil.controls.media_player.url — the same device as satellite-display.0.satellites.panel-mobil.media.url',
         );
+        assert.deepEqual(app.planned, [[bad[0], flur]]);
+        assert.equal(ctx.shown[1][0], 'confirm');
+        assert.match(ctx.shown[1][1].en, /^Add to the speaker table: Bad, Flur\. The instance restarts/);
+        assert.deepEqual(app.writtenRows, [[{ name: 'Bad' }, { name: 'Flur' }]]);
+
+        // cancelled: nothing; applied without a tick: a message; confirmation declined: nothing written
+        const quiet = fakeAdapter({ playerGroups: async () => groups });
+        const dm2 = new AirplayDeviceManagement(/** @type {any} */ (quiet));
+        await dm2.showPlayers(/** @type {any} */ (fakeContext({ form: undefined })));
+        const empty = fakeContext({ form: {} });
+        await dm2.showPlayers(/** @type {any} */ (empty));
+        assert.deepEqual(empty.shown[1], ['message', DM_TEXTS.nothingChosen]);
+        await dm2.showPlayers(/** @type {any} */ (fakeContext({ form: { g1_0: true }, confirm: false })));
+        assert.deepEqual(quiet.writtenRows, []);
 
         const none = new AirplayDeviceManagement(/** @type {any} */ (fakeAdapter()));
         const ctx2 = fakeContext();
         await /** @type {any} */ (none.getInstanceInfo()).actions[0].handler(ctx2);
         assert.deepEqual(ctx2.shown[0], ['message', DM_TEXTS.noNewPlayers]);
+    });
+
+    it('a speaker of the automatic search has "take into the table", which writes all found speakers', async () => {
+        const found = cardOf(speaker({ ...gast, discovered: true }), {
+            ns: 'airplay-receiver.0',
+            announced: true,
+            volume: false,
+            missing: [],
+        });
+        assert.deepEqual(
+            found.actions.map(a => [a.id, a.icon]),
+            [
+                ['stop', 'stop'],
+                ['takeOver', 'add'],
+            ],
+        );
+        const app = fakeAdapter({ speakers: () => [speaker({ ...gast, discovered: true })] });
+        const dm = new AirplayDeviceManagement(/** @type {any} */ (app));
+        const cards = [];
+        await dm.loadDevices(/** @type {any} */ ({ setTotalDevices() {}, addDevice: c => cards.push(c) }));
+        const ctx = fakeContext();
+        const take = cards[0].actions.find(a => a.id === 'takeOver');
+        assert.deepEqual(await take.handler('receivers.gast', ctx), { refresh: 'none' });
+        assert.deepEqual(app.planned, [[]]);
+        assert.match(ctx.shown[0][1].de, /^Zur Lautsprecher-Tabelle hinzufügen: Arbeit, Bad-DG\./);
+        assert.equal(app.writtenRows.length, 1);
+        // the stop action still ends the session
+        assert.deepEqual(await cards[0].actions[0].handler('receivers.gast', fakeContext()), { refresh: 'devices' });
+
+        // nothing new, and a failed write, are said
+        const none = new AirplayDeviceManagement(
+            /** @type {any} */ (fakeAdapter({ planRows: async () => ({ rows: [], added: [] }) })),
+        );
+        const ctx2 = fakeContext();
+        assert.equal(await none.addToTable(['x.0.y'], /** @type {any} */ (ctx2)), false);
+        assert.deepEqual(ctx2.shown[0], ['message', DM_TEXTS.nothingToAdd]);
+        const broken = new AirplayDeviceManagement(
+            /** @type {any} */ (
+                fakeAdapter({
+                    writeRows: async () => {
+                        throw new Error('no rights');
+                    },
+                })
+            ),
+        );
+        const ctx3 = fakeContext();
+        assert.equal(await broken.addToTable(['x.0.y'], /** @type {any} */ (ctx3)), false);
+        assert.equal(ctx3.shown[1][1].en, 'Could not write the speaker table: no rights');
+    });
+
+    it('builds the new rows: empty fields for the preset, "-" without a title state, no double entries', () => {
+        const rows = [{ enabled: true, name: 'Gast', urlState: `${SAT}.url` }];
+        const { rows: all, added } = addRows(rows, [
+            { name: 'Gast', urlState: `${SAT}.url` },
+            { name: 'Gast', urlState: 'assistant.0.satellites.Gast2.controls.p.url' },
+            { name: 'Bad-DG', urlState: 'assistant.0.satellites.Bad-DG.controls.speaker.url', noTitle: true },
+            { name: '', urlState: 'satellite-display.0.satellites.mini.media.url' },
+            { name: 'X', urlState: '' },
+        ]);
+        assert.deepEqual(added, ['Gast 2', 'Bad-DG', 'mini']);
+        assert.equal(all.length, 4);
+        assert.deepEqual(all[2], {
+            enabled: true,
+            name: 'Bad-DG',
+            urlState: 'assistant.0.satellites.Bad-DG.controls.speaker.url',
+            stream: 'auto',
+            stopState: '',
+            stopValue: '',
+            volumeState: '',
+            titleState: '-',
+            rtspPort: 0,
+        });
+        assert.equal(all[1].titleState, '');
+        // the rows read back as speakers: "-" switches the preset title off
+        const speakers = normalizeReceivers(all).receivers;
+        assert.deepEqual(
+            speakers.map(r => [r.name, r.titleState, r.titlePreset]),
+            [
+                ['Gast', 'assistant.0.satellites.Gast.controls.media_title', true],
+                ['Gast 2', 'assistant.0.satellites.Gast2.controls.media_title', true],
+                ['Bad-DG', '', false],
+                ['mini', 'satellite-display.0.satellites.mini.media.title', true],
+            ],
+        );
     });
 
     it('groups the players by the address of their device and marks those a speaker already plays on', () => {

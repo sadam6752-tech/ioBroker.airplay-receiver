@@ -25,6 +25,16 @@
                     "lg": 12,
                     "xl": 12
                 },
+                "_titleHint": {
+                    "type": "staticText",
+                    "text": "Title state: empty = the one of the preset (e.g. controls.media_title of a satellite). A satellite without a display (e.g. an Echo Dot) has none: put - there. If it is left empty anyway, the adapter notices the missing state at the start, writes an info line and no title (no error).",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "receivers": {
                     "type": "table",
                     "newLine": true,

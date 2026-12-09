@@ -2,6 +2,13 @@
 
 The README keeps the changelog of the last five versions; older entries move here.
 
+### 0.1.2 (2026-11-10)
+
+- (sadam6752-tech) Preset for the tile panels of ioBroker.satellite-display: the `media.url` state fills stop,
+  volume (0 … 100 %), title (48 bytes) and a FLAC 48 kHz mono stream by itself
+- (sadam6752-tech) The stream is sent without chunked encoding, like an internet radio: an ESPHome player (ESP-IDF
+  HTTP client) hung when it stopped the endless chunked stream; starting and switching are faster now
+
 ### 0.1.1 (2026-11-06)
 
 - (sadam6752-tech) Fixed ports are declared in the used resources registry of js-controller 8

@@ -23,6 +23,8 @@ const {
     customIds,
     satelliteDeviceOf,
     groupPlayers,
+    addRows,
+    presetFor,
     volumeLevel,
     scaleVolume,
     displayTitle,
@@ -166,6 +168,9 @@ class AirplayReceiver extends utils.Adapter {
         }
         if (!receivers.length && this.config.autoDiscover !== false) {
             receivers = await this.discover();
+            for (const r of receivers) {
+                r.discovered = true;
+            }
             if (receivers.length) {
                 this.log.info(`No receiver configured, found: ${receivers.map(r => r.name).join(', ')}`);
             }
@@ -336,6 +341,13 @@ class AirplayReceiver extends utils.Adapter {
      * @param {string} ffmpegPath - ffmpeg binary
      */
     async startReceiver(cfg, ffmpegPath) {
+        if (cfg.titlePreset && cfg.titleState && !(await this.targetExists(cfg.titleState))) {
+            // a satellite without a display (e.g. an Echo Dot) has no media_title: no title, no warning
+            this.log.info(
+                `${cfg.name}: ${cfg.titleState} does not exist (a satellite without a display?): no title is written; put - in the title state of its row to say so`,
+            );
+            cfg.titleState = '';
+        }
         const mac = macFor(cfg.name);
         const raop = new RaopReceiver({
             name: cfg.name,
@@ -522,6 +534,80 @@ class AirplayReceiver extends utils.Adapter {
         }
         r.raop.endSession('ended in the admin');
         return session.client || '?';
+    }
+
+    /**
+     * @param {string} urlState - Play URL state of a player
+     * @returns {Promise<boolean>} Its preset names a title state that does not exist (a satellite without a display)
+     */
+    async noTitleFor(urlState) {
+        const title = presetFor(urlState).titleState;
+        return !!title && !(await this.targetExists(title));
+    }
+
+    /**
+     * The name of the device of a player for a new row: the name of the satellite in ioBroker.assistant or
+     * ioBroker.satellite-display, else the part of the id before the state.
+     *
+     * @param {string} urlState - Play URL state
+     * @returns {Promise<string>} Name
+     */
+    async deviceNameOf(urlState) {
+        const device = satelliteDeviceOf(urlState);
+        if (device) {
+            try {
+                const name = (await this.getForeignObjectAsync(device))?.common?.name;
+                const text = typeof name === 'object' && name ? name.en || Object.values(name)[0] : name;
+                if (text && String(text).trim()) {
+                    return String(text).trim();
+                }
+            } catch {
+                // the id is enough
+            }
+            return device.split('.').pop() || urlState;
+        }
+        return urlState.split('.').slice(-3, -2)[0] || urlState;
+    }
+
+    /**
+     * The speaker table with players taken over from the tab Devices. While the table is empty the speakers of the
+     * automatic search run; they are taken along, because one row ends the search.
+     *
+     * @param {string[]} urlStates - Play URL states to add
+     * @returns {Promise<{rows: Array<Record<string, unknown>>, added: string[]}>} The new table and the added names
+     */
+    async planRows(urlStates) {
+        const rows = Array.isArray(this.config.receivers) ? this.config.receivers : [];
+        const adds = [];
+        const configured = rows.some(r => r && String(r.urlState || r.player || '').trim());
+        const found = configured ? [] : this.running.filter(r => r.cfg.discovered).map(r => r.cfg);
+        for (const cfg of found) {
+            adds.push({ name: cfg.name, urlState: cfg.urlState, noTitle: await this.noTitleFor(cfg.urlState) });
+        }
+        for (const urlState of urlStates) {
+            adds.push({
+                name: await this.deviceNameOf(urlState),
+                urlState,
+                noTitle: await this.noTitleFor(urlState),
+            });
+        }
+        return addRows(rows, adds);
+    }
+
+    /**
+     * Writes the speaker table into the settings of the instance; js-controller restarts the instance.
+     *
+     * @param {Array<Record<string, unknown>>} rows - All rows
+     */
+    async writeRows(rows) {
+        const id = `system.adapter.${this.namespace}`;
+        const obj = await this.getForeignObjectAsync(id);
+        if (!obj) {
+            throw new Error(`${id} not found`);
+        }
+        obj.native.receivers = rows;
+        this.log.info(`Speaker table changed in the tab Devices (${rows.length} rows); the instance restarts`);
+        await this.setForeignObjectAsync(id, obj);
     }
 
     /**

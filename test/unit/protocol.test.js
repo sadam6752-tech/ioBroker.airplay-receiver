@@ -2,8 +2,15 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { addressBytes, appleResponse, verifyAppleResponse, decryptAesKey, encryptAesKey, cryptPayload, macFor } =
-    require('../../lib/raop-crypto');
+const {
+    addressBytes,
+    appleResponse,
+    verifyAppleResponse,
+    decryptAesKey,
+    encryptAesKey,
+    cryptPayload,
+    macFor,
+} = require('../../lib/raop-crypto');
 const { RtspParser, formatResponse, parseTransport, parseParameters } = require('../../lib/rtsp');
 const { parseSdp } = require('../../lib/sdp');
 const { Playout, seqDiff } = require('../../lib/playout');
@@ -114,7 +121,14 @@ describe('ALAC and Matroska', () => {
         assert.equal(vint(5).toString('hex'), '85');
         assert.equal(vint(126).toString('hex'), 'fe');
         assert.equal(vint(127).toString('hex'), '407f');
-        const h = header({ codec: 'alac', frameLength: 352, sampleRate: 44100, channels: 2, bitDepth: 16, cookie: Buffer.alloc(24) });
+        const h = header({
+            codec: 'alac',
+            frameLength: 352,
+            sampleRate: 44100,
+            channels: 2,
+            bitDepth: 16,
+            cookie: Buffer.alloc(24),
+        });
         assert.ok(h.includes(Buffer.from('A_ALAC')));
     });
 });
@@ -155,7 +169,10 @@ describe('Playout', () => {
         p.push(1, Buffer.from('c')); // across the wrap
         advance(60);
         p.tick();
-        assert.deepEqual(resends, [[0, 1], [0, 1]]);
+        assert.deepEqual(resends, [
+            [0, 1],
+            [0, 1],
+        ]);
         advance(60);
         p.tick();
         assert.deepEqual(out, ['a', '-', 'c']);
@@ -223,11 +240,14 @@ describe('Settings', () => {
             sampleRate: 48000,
             channels: 1,
             rtspPort: 0,
+            titlePreset: true,
         });
     });
 
     it('reads the rows of 0.0.x (player column) the same way and converts them once', () => {
-        const old = [{ enabled: true, name: 'Gast', player: 'Gast.waveshare_voice_eb1614', format: 'flac', rtspPort: 0 }];
+        const old = [
+            { enabled: true, name: 'Gast', player: 'Gast.waveshare_voice_eb1614', format: 'flac', rtspPort: 0 },
+        ];
         const [a] = normalizeReceivers(old).receivers;
         const rows = migrateRows(old, 'assistant.0');
         assert.deepEqual(rows, [
@@ -264,6 +284,7 @@ describe('Settings', () => {
             sampleRate: 48000,
             channels: 1,
             rtspPort: 0,
+            titlePreset: true,
         });
         assert.equal(presetFor('satellite-display.1.satellites.gast.media.url').kind, 'satellite-display');
         // other states of the panel are no preset

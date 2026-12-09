@@ -25,6 +25,14 @@ tests.integration(path.join(__dirname, '..'), {
                     [`${SAT}.controls.player.url`, 'string', 'media.url', {}],
                     [`${SAT}.controls.player.volume`, 'number', 'level.volume', { min: 0, max: 1 }],
                     [`${SAT}.controls.media_title`, 'string', 'text', {}],
+                    // a satellite without a display (an Echo Dot): no controls.media_title
+                    ['assistant.0.satellites.Dot.controls.speaker.url', 'string', 'media.url', {}],
+                    [
+                        'assistant.0.satellites.Dot.controls.speaker.volume',
+                        'number',
+                        'level.volume',
+                        { min: 0, max: 1 },
+                    ],
                     [`${DUNE}.media.playUrl`, 'string', 'media.url', {}],
                     [`${DUNE}.control.stop`, 'boolean', 'button.stop', {}],
                     [`${DUNE}.control.volume`, 'number', 'level.volume', { min: 0, max: 100, unit: '%' }],
@@ -41,6 +49,7 @@ tests.integration(path.join(__dirname, '..'), {
                         receivers: [
                             { enabled: true, name: 'Gast', player: 'Gast.player', format: 'flac', rtspPort: RTSP_PORT },
                             { enabled: true, name: 'Kino', urlState: `${DUNE}.media.playUrl`, rtspPort: DUNE_RTSP },
+                            { enabled: true, name: 'Dot', urlState: 'assistant.0.satellites.Dot.controls.speaker.url' },
                         ],
                         port: HTTP_PORT,
                         bind: '127.0.0.1',
@@ -133,6 +142,10 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.equal(details.schema.items._name.data, 'Kino');
                 assert.equal(details.schema.items._target.data, `${DUNE}.media.playUrl`);
                 assert.equal(details.schema.items._port.data, DUNE_RTSP);
+                // a satellite without a display: the preset title state does not exist, so the speaker has none
+                const dot = await ask('dm:deviceDetails', 'receivers.dot');
+                assert.equal(dot.schema.items._titleState.data.en, 'none');
+                assert.equal(dot.schema.items._volumeState.data, 'assistant.0.satellites.Dot.controls.speaker.volume');
                 // dm:* is left to dm-utils: the own message handler does not answer "Unknown command" for it
                 assert.equal(typeof (await ask('help', {})).help, 'string');
             });

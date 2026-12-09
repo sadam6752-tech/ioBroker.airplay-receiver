@@ -52,6 +52,10 @@ export interface ReceiverConfig {
     channels: number;
     /** RTSP port, 0 = any free port */
     rtspPort: number;
+    /** The title state came from the preset (the row has none typed) */
+    titlePreset?: boolean;
+    /** Found by the automatic search (the speaker table is empty), not a row of the table */
+    discovered?: boolean;
 }
 
 /** The used resources calls of js-controller 8 (not in the typings of 7) */

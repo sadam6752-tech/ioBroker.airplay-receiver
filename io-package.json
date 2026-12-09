@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "airplay-receiver",
-        "version": "0.1.6",
+        "version": "0.1.7",
         "news": {
+            "0.1.7": {
+                "en": "Tab Devices: players are taken into the speaker table with one click (checkboxes in Find players, a button on speakers of the automatic search); a satellite without a display (e.g. Echo Dot) no longer warns about its missing title state, and the settings explain - in the title state",
+                "de": "Reiter Geräte: Player werden mit einem Klick in die Lautsprecher-Tabelle übernommen (Häkchen in Player suchen, ein Knopf bei Lautsprechern der automatischen Suche); ein Satellit ohne Display (z. B. Echo Dot) warnt nicht mehr wegen des fehlenden Titel-States, und die Einstellungen erklären - im Titel-State",
+                "ru": "Вкладка «Устройства»: плееры добавляются в таблицу колонок одним кликом (галочки в «Найти плееры», кнопка у колонок автоматического поиска); сателлит без дисплея (например, Echo Dot) больше не предупреждает об отсутствующем состоянии названия, а настройки объясняют - в состоянии названия",
+                "pt": "Separador Dispositivos: os leitores passam para a tabela de altifalantes com um clique (caixas em Procurar leitores, um botão nos altifalantes da pesquisa automática); um satélite sem ecrã (p. ex. Echo Dot) já não avisa sobre o estado de título em falta, e as definições explicam - no estado do título",
+                "nl": "Tabblad Apparaten: spelers worden met één klik in de luidsprekertabel overgenomen (vinkjes in Spelers zoeken, een knop bij luidsprekers van de automatische zoektocht); een satelliet zonder display (bijv. Echo Dot) waarschuwt niet meer over de ontbrekende titel-state, en de instellingen leggen - in de titel-state uit",
+                "fr": "Onglet Appareils : les lecteurs passent dans le tableau des enceintes en un clic (cases dans Chercher des lecteurs, un bouton sur les enceintes de la recherche automatique) ; un satellite sans écran (p. ex. Echo Dot) n'avertit plus de l'état de titre manquant, et les paramètres expliquent - dans l'état du titre",
+                "it": "Scheda Dispositivi: i lettori passano nella tabella degli altoparlanti con un clic (caselle in Cerca lettori, un pulsante sugli altoparlanti della ricerca automatica); un satellite senza display (ad es. Echo Dot) non avvisa più dello stato del titolo mancante, e le impostazioni spiegano - nello stato del titolo",
+                "es": "Pestaña Dispositivos: los reproductores pasan a la tabla de altavoces con un clic (casillas en Buscar reproductores, un botón en los altavoces de la búsqueda automática); un satélite sin pantalla (p. ej. Echo Dot) ya no avisa del estado de título que falta, y la configuración explica - en el estado del título",
+                "pl": "Zakładka Urządzenia: odtwarzacze trafiają do tabeli głośników jednym kliknięciem (pola wyboru w Znajdź odtwarzacze, przycisk przy głośnikach automatycznego wyszukiwania); satelita bez wyświetlacza (np. Echo Dot) nie ostrzega już o brakującym stanie tytułu, a ustawienia wyjaśniają - w stanie tytułu",
+                "uk": "Вкладка «Пристрої»: плеєри додаються до таблиці колонок одним кліком (галочки в «Знайти плеєри», кнопка в колонок автоматичного пошуку); сателіт без дисплея (наприклад, Echo Dot) більше не попереджає про відсутній стан назви, а налаштування пояснюють - у стані назви",
+                "zh-cn": "“设备”选项卡：一键将播放器加入扬声器表（“查找播放器”中的复选框，自动搜索到的扬声器上的按钮）；没有显示屏的卫星设备（例如 Echo Dot）不再因缺少标题状态而警告，设置中说明了标题状态中的 -"
+            },
             "0.1.6": {
                 "en": "New tab Devices: a card per speaker with playing or idle, sender and audio format, the player with its volume, and ending an AirPlay session; Find players lists players not yet configured; a missing player state is warned once; answers help for AI agents",
                 "de": "Neuer Reiter Geräte: eine Karte pro Lautsprecher mit Wiedergabe oder bereit, Sender und Audioformat, dem Player mit seiner Lautstärke und dem Beenden einer AirPlay-Sitzung; Player suchen listet noch nicht eingerichtete Player; ein fehlender Player-State wird einmal gewarnt; beantwortet help für KI-Agenten",
@@ -80,19 +93,6 @@
                 "pl": "Stałe porty są zgłaszane w rejestrze używanych zasobów js-controller 8",
                 "uk": "Фіксовані порти реєструються в реєстрі зайнятих ресурсів js-controller 8",
                 "zh-cn": "固定端口登记到 js-controller 8 的已用资源注册表中"
-            },
-            "0.1.0": {
-                "en": "Any player that takes a URL: ioBroker.assistant satellites, Dune HD and every state with role media.url; MP3 streams work; a pause keeps the stream open for 60 s",
-                "de": "Jeder Player, der eine URL abspielt: Satelliten von ioBroker.assistant, Dune HD und jeder State mit Rolle media.url; MP3-Streams funktionieren; eine Pause hält den Stream 60 s offen",
-                "ru": "Любой плеер, воспроизводящий URL: сателлиты ioBroker.assistant, Dune HD и любое состояние с ролью media.url; MP3-потоки работают; пауза держит поток открытым 60 с",
-                "pt": "Qualquer leitor que reproduza um URL: satélites do ioBroker.assistant, Dune HD e todo estado com a função media.url; fluxos MP3 funcionam; uma pausa mantém o fluxo aberto 60 s",
-                "nl": "Elke speler die een URL afspeelt: satellieten van ioBroker.assistant, Dune HD en elke state met rol media.url; MP3-streams werken; een pauze houdt de stream 60 s open",
-                "fr": "Tout lecteur qui lit une URL : satellites d'ioBroker.assistant, Dune HD et tout état avec le rôle media.url ; les flux MP3 fonctionnent ; une pause garde le flux ouvert 60 s",
-                "it": "Qualsiasi lettore che riproduce un URL: satelliti di ioBroker.assistant, Dune HD e ogni stato con ruolo media.url; i flussi MP3 funzionano; una pausa tiene aperto il flusso 60 s",
-                "es": "Cualquier reproductor que reproduzca una URL: satélites de ioBroker.assistant, Dune HD y todo estado con rol media.url; los flujos MP3 funcionan; una pausa mantiene el flujo abierto 60 s",
-                "pl": "Każdy odtwarzacz odtwarzający URL: satelity ioBroker.assistant, Dune HD i każdy stan z rolą media.url; strumienie MP3 działają; pauza utrzymuje strumień otwarty 60 s",
-                "uk": "Будь-який плеєр, що відтворює URL: сателіти ioBroker.assistant, Dune HD і будь-який стан з роллю media.url; MP3-потоки працюють; пауза тримає потік відкритим 60 с",
-                "zh-cn": "任何可播放 URL 的播放器：ioBroker.assistant 卫星、Dune HD 以及所有角色为 media.url 的状态；MP3 流可用；暂停时流保持打开 60 秒"
             }
         },
         "titleLang": {
