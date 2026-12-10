@@ -15,7 +15,7 @@ const ioPackage = JSON.parse(fs.readFileSync(path.join(root, 'io-package.json'),
 /** Commands main.js answers, from `obj.command === '<name>'` */
 const handled = [...main.matchAll(/obj\.command === '([^']+)'/g)].map(m => m[1]);
 /** Commands that only serve the admin settings and are left out of the help on purpose */
-const ADMIN_ONLY = ['listUrlStates'];
+const ADMIN_ONLY = ['listUrlStates', 'listOutputDevices'];
 
 describe('help', () => {
     it('answers { help, commands: [{ command, write }] }', () => {
@@ -63,6 +63,16 @@ describe('help', () => {
         assert.ok(keys.length >= 8);
         for (const key of keys) {
             assert.match(HELP, new RegExp(`\\b${key}\\b`), `${key} is described`);
+        }
+    });
+
+    it('names every state of an AirPlay output', () => {
+        const block = main.match(/const outputStates = \[([\s\S]*?)\n\s*\];/);
+        assert.ok(block, 'state list of createOutputObjects found');
+        const keys = [...block[1].matchAll(/\[\s*'([a-zA-Z]+)',/g)].map(m => m[1]);
+        assert.deepEqual(keys, ['url', 'volume', 'stop', 'playing', 'found']);
+        for (const key of keys) {
+            assert.match(HELP, new RegExp(`- ${key} \\(`), `${key} is described`);
         }
     });
 

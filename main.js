@@ -14,6 +14,7 @@ const { macFor } = require('./lib/raop-crypto');
 const { NAMES } = require('./lib/names');
 const { helpAnswer } = require('./lib/help');
 const { AirplayDeviceManagement } = require('./lib/device-management');
+const { AirPlayOutput, DeviceBrowser } = require('./lib/airplay-output');
 const { usedTcpPorts, bindOf } = require('./lib/resources');
 const {
     normalizeReceivers,
@@ -25,6 +26,8 @@ const {
     groupPlayers,
     addRows,
     presetFor,
+    normalizeOutputs,
+    addOutputRows,
     volumeLevel,
     scaleVolume,
     displayTitle,
@@ -77,12 +80,19 @@ class AirplayReceiver extends utils.Adapter {
         /** @type {ErrorDigest | null} one warning per network outage instead of one per mDNS packet */
         this.mdnsErrors = null;
         this.httpPort = 0;
+        /** @type {Map<string, {cfg: import('./lib/config').OutputConfig, out: AirPlayOutput}>} AirPlay outputs by id */
+        this.outputs = new Map();
+        /** @type {DeviceBrowser | null} the AirPlay speakers of the network (for the outputs) */
+        this.browser = null;
+        /** @type {unknown} */
+        this.foundTimer = null;
         /** @type {Set<string>} states of players that do not exist, warned once until they are back */
         this.missingIds = new Set();
         // the speakers in the tab Devices (dm:* messages)
         this.deviceManagement = new AirplayDeviceManagement(this);
         this.on('ready', this.onReady.bind(this));
         this.on('message', this.onMessage.bind(this));
+        this.on('stateChange', this.onStateChange.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
 
@@ -162,6 +172,8 @@ class AirplayReceiver extends utils.Adapter {
             return;
         }
 
+        await this.startOutputs(ffmpegPath);
+
         let { receivers, problems } = normalizeReceivers(this.config.receivers, this.assistant);
         for (const p of problems) {
             this.log.warn(`Receiver skipped: ${p}`);
@@ -176,7 +188,10 @@ class AirplayReceiver extends utils.Adapter {
             }
         }
         if (!receivers.length) {
-            this.log.warn('No receiver: add a row with the state that plays a URL in the settings');
+            if (!this.outputs.size) {
+                this.log.warn('No receiver: add a row with the state that plays a URL in the settings');
+            }
+            await this.setState('info.connection', { val: this.outputs.size > 0, ack: true });
             return;
         }
 
@@ -214,7 +229,219 @@ class AirplayReceiver extends utils.Adapter {
             }
         }
         await this.registerPorts(this.running.filter(r => r.raop.port).map(r => r.cfg));
-        await this.setState('info.connection', { val: this.running.length > 0, ack: true });
+        await this.setState('info.connection', { val: this.running.length > 0 || this.outputs.size > 0, ack: true });
+    }
+
+    /**
+     * AirPlay outputs: a URL written to `outputs.<id>.url` plays on that AirPlay speaker of the network.
+     *
+     * @param {string} ffmpegPath - ffmpeg binary
+     */
+    async startOutputs(ffmpegPath) {
+        // the speakers of the network, for the outputs and for "Find AirPlay speakers" in the tab Devices
+        this.browser = new DeviceBrowser(e => this.log.debug(`mDNS (outputs): ${e.message}`));
+        const { outputs, problems } = normalizeOutputs(this.config.outputs);
+        for (const p of problems) {
+            this.log.warn(`AirPlay output skipped: ${p}`);
+        }
+        await this.createOutputObjects(outputs);
+        for (const cfg of outputs) {
+            const out = new AirPlayOutput({
+                name: cfg.name,
+                ffmpegPath,
+                log: this.log,
+                timers: this.timers,
+                resolve: () => {
+                    const d = this.browser?.find(cfg.device);
+                    return d ? { name: cfg.name, host: d.host, port: d.port, txt: d.txt } : null;
+                },
+            });
+            out.on('playing', playing => {
+                void this.setState(`outputs.${cfg.id}.playing`, { val: playing, ack: true });
+                if (!playing) {
+                    void this.setState(`outputs.${cfg.id}.url`, { val: '', ack: true });
+                }
+            });
+            out.on('error', msg => this.log.warn(`${cfg.name}: ${msg}`));
+            this.outputs.set(cfg.id, { cfg, out });
+        }
+        if (outputs.length) {
+            await this.subscribeStatesAsync('outputs.*');
+            this.log.info(`AirPlay outputs: ${outputs.map(o => `${o.name} → ${o.device}`).join(', ')}`);
+            this.foundTimer = this.setInterval(() => void this.updateFound(), 15_000);
+            this.setTimeout(() => void this.updateFound(), 5_000);
+        }
+    }
+
+    /** Writes `outputs.<id>.found`: is the speaker in the network. */
+    async updateFound() {
+        for (const { cfg } of this.outputs.values()) {
+            const found = !!this.browser?.find(cfg.device);
+            await this.setState(`outputs.${cfg.id}.found`, { val: found, ack: true }).catch(() => undefined);
+        }
+    }
+
+    /**
+     * @param {import('./lib/config').OutputConfig[]} outputs - Outputs
+     */
+    async createOutputObjects(outputs) {
+        const keep = new Set(outputs.map(o => `${this.namespace}.outputs.${o.id}`));
+        if (outputs.length) {
+            await this.extendObject('outputs', { type: 'folder', common: { name: NAMES.outputs }, native: {} });
+        }
+        for (const o of outputs) {
+            await this.extendObject(`outputs.${o.id}`, {
+                type: 'channel',
+                common: { name: o.name, desc: o.device },
+                native: {},
+            });
+            /** @type {Array<[string, ioBroker.StateCommon]>} */
+            const outputStates = [
+                ['url', { name: NAMES.outUrl, type: 'string', role: 'media.url', read: true, write: true, def: '' }],
+                [
+                    'volume',
+                    {
+                        name: NAMES.outVolume,
+                        type: 'number',
+                        role: 'level.volume',
+                        read: true,
+                        write: true,
+                        min: 0,
+                        max: 100,
+                        unit: '%',
+                        def: 50,
+                    },
+                ],
+                ['stop', { name: NAMES.outStop, type: 'boolean', role: 'button.stop', read: false, write: true }],
+                [
+                    'playing',
+                    {
+                        name: NAMES.outPlaying,
+                        type: 'boolean',
+                        role: 'indicator',
+                        read: true,
+                        write: false,
+                        def: false,
+                    },
+                ],
+                [
+                    'found',
+                    { name: NAMES.outFound, type: 'boolean', role: 'indicator', read: true, write: false, def: false },
+                ],
+            ];
+            for (const [key, common] of outputStates) {
+                await this.extendObject(`outputs.${o.id}.${key}`, { type: 'state', common, native: {} });
+            }
+            await this.setState(`outputs.${o.id}.url`, { val: '', ack: true });
+            await this.setState(`outputs.${o.id}.playing`, { val: false, ack: true });
+            if (!(await this.getStateAsync(`outputs.${o.id}.volume`))) {
+                await this.setState(`outputs.${o.id}.volume`, { val: 50, ack: true });
+            }
+        }
+        await this.removeStale('outputs', keep);
+    }
+
+    /**
+     * Commands to the AirPlay outputs: url (play, empty = stop), volume (0 … 100), stop.
+     *
+     * @param {string} id - State id
+     * @param {ioBroker.State | null | undefined} state - State
+     */
+    async onStateChange(id, state) {
+        if (!state || state.ack) {
+            return;
+        }
+        const m = /^outputs\.([^.]+)\.(url|volume|stop)$/.exec(id.slice(this.namespace.length + 1));
+        const entry = m && this.outputs.get(m[1]);
+        if (!m || !entry) {
+            return;
+        }
+        const { cfg, out } = entry;
+        try {
+            if (m[2] === 'url') {
+                const url = String(state.val ?? '').trim();
+                await this.setState(id, { val: url, ack: true });
+                if (!url) {
+                    await out.stop();
+                    return;
+                }
+                const v = Number((await this.getStateAsync(`outputs.${cfg.id}.volume`))?.val);
+                await out.play(url, Number.isFinite(v) ? v : 50);
+                this.log.info(`${cfg.name}: playing ${url}`);
+            } else if (m[2] === 'volume') {
+                const v = Math.round(Math.max(0, Math.min(100, Number(state.val) || 0)));
+                await this.setState(id, { val: v, ack: true });
+                await out.setVolume(v);
+            } else {
+                await out.stop();
+                await this.setState(id, { val: false, ack: true });
+            }
+        } catch (e) {
+            this.log.warn(`${cfg.name}: ${e.message}`);
+            await this.setState(`outputs.${cfg.id}.url`, { val: '', ack: true });
+        }
+    }
+
+    /**
+     * @returns {Array<{cfg: import('./lib/config').OutputConfig, host: string, port: number, found: boolean,
+     *   playing: boolean, model: string}>} The AirPlay outputs for the tab Devices
+     */
+    outputInfo() {
+        return [...this.outputs.values()].map(({ cfg, out }) => {
+            const d = this.browser?.find(cfg.device);
+            return {
+                cfg,
+                host: d?.host || '',
+                port: d?.port || 0,
+                found: !!d,
+                playing: out.playing,
+                model: d?.model || '',
+            };
+        });
+    }
+
+    /** @returns {Array<{instance: string, name: string, host: string, model: string}>} Speakers without an output */
+    freeOutputDevices() {
+        const rows = Array.isArray(this.config.outputs) ? this.config.outputs : [];
+        const have = new Set(
+            rows.map(r =>
+                String(r?.device || '')
+                    .trim()
+                    .toLowerCase(),
+            ),
+        );
+        return (this.browser?.list() || [])
+            .filter(d => !have.has(d.instance.toLowerCase()) && !have.has(d.name.toLowerCase()))
+            .map(d => ({ instance: d.instance, name: d.name, host: d.host, model: d.model }));
+    }
+
+    /**
+     * @param {string[]} instances - mDNS instance names of speakers to add
+     * @returns {{rows: Array<Record<string, unknown>>, added: string[]}} The new output table and the added names
+     */
+    planOutputs(instances) {
+        const rows = Array.isArray(this.config.outputs) ? this.config.outputs : [];
+        const devices = instances.map(i => {
+            const d = this.browser?.find(i);
+            return { instance: i, name: d?.name || i.slice(i.indexOf('@') + 1) };
+        });
+        return addOutputRows(rows, devices);
+    }
+
+    /**
+     * Writes the output table into the settings of the instance; js-controller restarts the instance.
+     *
+     * @param {Array<Record<string, unknown>>} rows - All rows
+     */
+    async writeOutputs(rows) {
+        const id = `system.adapter.${this.namespace}`;
+        const obj = await this.getForeignObjectAsync(id);
+        if (!obj) {
+            throw new Error(`${id} not found`);
+        }
+        obj.native.outputs = rows;
+        this.log.info(`AirPlay outputs changed in the tab Devices (${rows.length} rows); the instance restarts`);
+        await this.setForeignObjectAsync(id, obj);
     }
 
     /**
@@ -315,10 +542,19 @@ class AirplayReceiver extends utils.Adapter {
                 await this.setState(`receivers.${r.id}.${key}`, { val: def, ack: true });
             }
         }
-        // channels of receivers that were removed from the settings
+        await this.removeStale('receivers', keep);
+    }
+
+    /**
+     * Deletes the channels of speakers or outputs that were removed from the settings.
+     *
+     * @param {string} folder - receivers or outputs
+     * @param {Set<string>} keep - Full ids of the channels that stay
+     */
+    async removeStale(folder, keep) {
         const channels = await this.getObjectViewAsync('system', 'channel', {
-            startkey: `${this.namespace}.receivers.`,
-            endkey: `${this.namespace}.receivers.香`,
+            startkey: `${this.namespace}.${folder}.`,
+            endkey: `${this.namespace}.${folder}.香`,
         });
         for (const row of channels?.rows || []) {
             if (keep.has(row.id)) {
@@ -793,6 +1029,9 @@ class AirplayReceiver extends utils.Adapter {
             if (obj.command === 'help') {
                 // what the adapter is and which states an AI agent reads (lib/help.js)
                 answer(helpAnswer());
+            } else if (obj.command === 'listOutputDevices') {
+                // the AirPlay speakers of the network, for the output table
+                answer((this.browser?.list() || []).map(d => ({ label: `${d.name} (${d.host})`, value: d.instance })));
             } else if (obj.command === 'listUrlStates') {
                 // every writable state with role media.url: assistant players, Dune HD, others
                 const objs = await this.getForeignObjectsAsync('*', 'state');
@@ -816,6 +1055,14 @@ class AirplayReceiver extends utils.Adapter {
                 await r.raop.stop();
             }
             this.running = [];
+            this.clearInterval(/** @type {ioBroker.Interval} */ (this.foundTimer));
+            this.foundTimer = null;
+            for (const { out } of this.outputs.values()) {
+                await out.stop();
+            }
+            this.outputs.clear();
+            this.browser?.close();
+            this.browser = null;
             this.mdnsErrors?.stop();
             this.mdnsErrors = null;
             await this.announcer?.close();

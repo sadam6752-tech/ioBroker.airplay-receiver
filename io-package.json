@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "airplay-receiver",
-        "version": "0.1.7",
+        "version": "0.2.0",
         "news": {
+            "0.2.0": {
+                "en": "AirPlay outputs: a URL written to outputs.<name>.url plays on an AirPlay speaker of the network, over AirPlay 1 (AV receiver) or AirPlay 2 (e.g. JBL BAR, Apple TV with access Everyone); volume, stop, a tab for the outputs and Find AirPlay speakers in the tab Devices",
+                "de": "AirPlay-Ausgänge: Eine in outputs.<Name>.url geschriebene URL spielt auf einem AirPlay-Lautsprecher im Netz, über AirPlay 1 (AV-Receiver) oder AirPlay 2 (z. B. JBL BAR, Apple TV mit Zugriff Jeder); Lautstärke, Stopp, ein Reiter für die Ausgänge und AirPlay-Lautsprecher suchen im Reiter Geräte",
+                "ru": "Выходы AirPlay: URL, записанный в outputs.<имя>.url, играет на колонке AirPlay в сети, по AirPlay 1 (AV-ресивер) или AirPlay 2 (например, JBL BAR, Apple TV с доступом «Все»); громкость, стоп, вкладка для выходов и «Найти колонки AirPlay» на вкладке «Устройства»",
+                "pt": "Saídas AirPlay: um URL escrito em outputs.<nome>.url toca num altifalante AirPlay da rede, por AirPlay 1 (recetor AV) ou AirPlay 2 (p. ex. JBL BAR, Apple TV com acesso Todos); volume, parar, um separador para as saídas e Procurar altifalantes AirPlay no separador Dispositivos",
+                "nl": "AirPlay-uitgangen: een URL in outputs.<naam>.url speelt op een AirPlay-luidspreker in het netwerk, via AirPlay 1 (AV-receiver) of AirPlay 2 (bijv. JBL BAR, Apple TV met toegang Iedereen); volume, stop, een tabblad voor de uitgangen en AirPlay-luidsprekers zoeken in het tabblad Apparaten",
+                "fr": "Sorties AirPlay : une URL écrite dans outputs.<nom>.url est lue sur une enceinte AirPlay du réseau, via AirPlay 1 (ampli AV) ou AirPlay 2 (p. ex. JBL BAR, Apple TV avec accès Tout le monde) ; volume, arrêt, un onglet pour les sorties et Chercher des enceintes AirPlay dans l'onglet Appareils",
+                "it": "Uscite AirPlay: un URL scritto in outputs.<nome>.url viene riprodotto su un altoparlante AirPlay della rete, tramite AirPlay 1 (ricevitore AV) o AirPlay 2 (ad es. JBL BAR, Apple TV con accesso Tutti); volume, stop, una scheda per le uscite e Cerca altoparlanti AirPlay nella scheda Dispositivi",
+                "es": "Salidas AirPlay: una URL escrita en outputs.<nombre>.url suena en un altavoz AirPlay de la red, por AirPlay 1 (receptor AV) o AirPlay 2 (p. ej. JBL BAR, Apple TV con acceso Todos); volumen, parar, una pestaña para las salidas y Buscar altavoces AirPlay en la pestaña Dispositivos",
+                "pl": "Wyjścia AirPlay: URL zapisany w outputs.<nazwa>.url gra na głośniku AirPlay w sieci, przez AirPlay 1 (amplituner AV) lub AirPlay 2 (np. JBL BAR, Apple TV z dostępem Wszyscy); głośność, stop, zakładka dla wyjść i Znajdź głośniki AirPlay w zakładce Urządzenia",
+                "uk": "Виходи AirPlay: URL, записаний в outputs.<назва>.url, грає на колонці AirPlay у мережі, через AirPlay 1 (AV-ресивер) або AirPlay 2 (наприклад, JBL BAR, Apple TV з доступом «Усі»); гучність, стоп, вкладка для виходів і «Знайти колонки AirPlay» на вкладці «Пристрої»",
+                "zh-cn": "AirPlay 输出：写入 outputs.<名称>.url 的 URL 会在网络中的 AirPlay 扬声器上播放，通过 AirPlay 1（功放）或 AirPlay 2（例如 JBL BAR、访问权限为“所有人”的 Apple TV）；音量、停止、输出选项卡，以及“设备”选项卡中的“查找 AirPlay 扬声器”"
+            },
             "0.1.7": {
                 "en": "Tab Devices: players are taken into the speaker table with one click (checkboxes in Find players, a button on speakers of the automatic search); a satellite without a display (e.g. Echo Dot) no longer warns about its missing title state, and the settings explain - in the title state",
                 "de": "Reiter Geräte: Player werden mit einem Klick in die Lautsprecher-Tabelle übernommen (Häkchen in Player suchen, ein Knopf bei Lautsprechern der automatischen Suche); ein Satellit ohne Display (z. B. Echo Dot) warnt nicht mehr wegen des fehlenden Titel-States, und die Einstellungen erklären - im Titel-State",
@@ -80,19 +93,6 @@
                 "pl": "Ustawienie wstępne dla paneli kafelków ioBroker.satellite-display (stop, głośność, tytuł, FLAC); strumień jest wysyłany bez kodowania chunked, odtwarzacze ESPHome nie zawieszają się już przy zatrzymaniu",
                 "uk": "Пресет для панелей плиток ioBroker.satellite-display (стоп, гучність, назва, FLAC); потік надсилається без chunked-кодування, програвачі ESPHome більше не зависають при зупинці",
                 "zh-cn": "为 ioBroker.satellite-display 的磁贴面板提供预设（停止、音量、标题、FLAC）；音频流不再使用分块编码发送，ESPHome 播放器停止时不再卡住"
-            },
-            "0.1.1": {
-                "en": "Fixed ports are declared in the used resources registry of js-controller 8",
-                "de": "Feste Ports werden in der Registry der belegten Ressourcen von js-controller 8 eingetragen",
-                "ru": "Фиксированные порты регистрируются в реестре занятых ресурсов js-controller 8",
-                "pt": "As portas fixas são declaradas no registo de recursos usados do js-controller 8",
-                "nl": "Vaste poorten worden opgegeven in het register van gebruikte bronnen van js-controller 8",
-                "fr": "Les ports fixes sont déclarés dans le registre des ressources utilisées de js-controller 8",
-                "it": "Le porte fisse sono dichiarate nel registro delle risorse usate di js-controller 8",
-                "es": "Los puertos fijos se declaran en el registro de recursos usados de js-controller 8",
-                "pl": "Stałe porty są zgłaszane w rejestrze używanych zasobów js-controller 8",
-                "uk": "Фіксовані порти реєструються в реєстрі зайнятих ресурсів js-controller 8",
-                "zh-cn": "固定端口登记到 js-controller 8 的已用资源注册表中"
             }
         },
         "titleLang": {
@@ -174,6 +174,7 @@
     },
     "native": {
         "receivers": [],
+        "outputs": [],
         "autoDiscover": true,
         "assistantInstance": "assistant.0",
         "port": 8095,

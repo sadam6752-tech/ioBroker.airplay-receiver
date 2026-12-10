@@ -27,10 +27,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * @returns {Int16Array} Mono samples
  */
 function decode(flac) {
-    const r = spawnSync(String(ffmpegPath), ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', 'pipe:1'], {
-        input: flac,
-        maxBuffer: 64 * 1024 * 1024,
-    });
+    const r = spawnSync(
+        String(ffmpegPath),
+        ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 's16le', 'pipe:1'],
+        {
+            input: flac,
+            maxBuffer: 64 * 1024 * 1024,
+        },
+    );
     assert.equal(r.status, 0, String(r.stderr));
     return new Int16Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length >> 1);
 }
@@ -109,7 +113,17 @@ describe('AirPlay chain (sender → receiver → ffmpeg → HTTP)', function () 
                 const signed = await sender.start();
                 assert.ok(signed.length >= 32);
                 await sender.volume(-15);
-                await sender.metadata(buildDmap([['mlit', buildDmap([['minm', 'Song'], ['asar', 'Band']])]]));
+                await sender.metadata(
+                    buildDmap([
+                        [
+                            'mlit',
+                            buildDmap([
+                                ['minm', 'Song'],
+                                ['asar', 'Band'],
+                            ]),
+                        ],
+                    ]),
+                );
 
                 const frames = 400; // about 3.2 s
                 /** @type {Buffer[]} */
@@ -166,7 +180,16 @@ describe('AirPlay chain (sender → receiver → ffmpeg → HTTP)', function () 
     }
 
     it('reads DMAP metadata', () => {
-        const data = buildDmap([['mlit', buildDmap([['asal', 'Album'], ['minm', 'Title'], ['astm', Buffer.alloc(4)]])]]);
+        const data = buildDmap([
+            [
+                'mlit',
+                buildDmap([
+                    ['asal', 'Album'],
+                    ['minm', 'Title'],
+                    ['astm', Buffer.alloc(4)],
+                ]),
+            ],
+        ]);
         assert.deepEqual(parseDmap(data), { album: 'Album', title: 'Title' });
     });
 });

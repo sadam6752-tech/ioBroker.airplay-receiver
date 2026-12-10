@@ -81,6 +81,7 @@ function fakeAdapter(over = {}) {
             return id === 'gast' ? 'iPhone 18 Pro Max' : null;
         },
         playerGroups: async () => ({ free: [], taken: [] }),
+        outputInfo: () => [],
         planned: [],
         writtenRows: [],
         planRows: async (/** @type {string[]} */ urlStates) => {
@@ -267,7 +268,10 @@ describe('Device Manager', () => {
         const info = /** @type {any} */ (dm.getInstanceInfo());
         assert.deepEqual(
             info.actions.map(a => [a.id, a.icon]),
-            [['findPlayers', 'search']],
+            [
+                ['findPlayers', 'search'],
+                ['findSpeakers', 'discover'],
+            ],
         );
         // both of the pair ticked: only the first is taken
         const ctx = fakeContext({ form: { g0_0: true, g0_1: true, g1_0: true } });

@@ -55,6 +55,8 @@ tests.integration(path.join(__dirname, '..'), {
                         bind: '127.0.0.1',
                         urlHost: '127.0.0.1',
                         idleStop: 3,
+                        // an AirPlay output whose speaker is not in the network
+                        outputs: [{ enabled: true, name: 'Onkyo', device: '000000000000@Onkyo-Test' }],
                     },
                 });
                 await harness.startAdapterAndWait(true);
@@ -121,6 +123,34 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.deepEqual(answer.commands, [{ command: 'help', write: false }]);
             });
 
+            it('creates the states of an AirPlay output and refuses a URL while its speaker is not found', async function () {
+                this.timeout(20_000);
+                const url = await harness.objects.getObjectAsync('airplay-receiver.0.outputs.onkyo.url');
+                assert.equal(url?.common?.role, 'media.url');
+                assert.equal(url?.common?.write, true);
+                const volume = await harness.objects.getObjectAsync('airplay-receiver.0.outputs.onkyo.volume');
+                assert.deepEqual(
+                    [volume?.common?.role, volume?.common?.min, volume?.common?.max],
+                    ['level.volume', 0, 100],
+                );
+                assert.equal(await state('airplay-receiver.0.outputs.onkyo.volume'), 50);
+                await harness.states.setStateAsync('airplay-receiver.0.outputs.onkyo.url', {
+                    val: 'http://127.0.0.1:1/none.mp3',
+                    ack: false,
+                });
+                // the URL is taken (ack) and given back empty, nothing plays
+                const deadline = Date.now() + 10_000;
+                let st;
+                do {
+                    await new Promise(r => setTimeout(r, 200));
+                    st = await harness.states.getStateAsync('airplay-receiver.0.outputs.onkyo.url');
+                } while (!(st?.ack && st.val === '') && Date.now() < deadline);
+                assert.deepEqual([st?.val, st?.ack], ['', true]);
+                assert.equal(await state('airplay-receiver.0.outputs.onkyo.playing'), false);
+                await harness.states.setStateAsync('airplay-receiver.0.outputs.onkyo.volume', { val: 72, ack: false });
+                assert.equal(await waitFor('airplay-receiver.0.outputs.onkyo.volume', v => v === 72), 72);
+            });
+
             it('answers the Device Manager (dm:instanceInfo, dm:deviceDetails) and still answers "help"', async function () {
                 this.timeout(20_000);
                 const ask = (command, message) =>
@@ -135,7 +165,7 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.ok(info.apiVersion);
                 assert.deepEqual(
                     info.actions.map(a => a.id),
-                    ['findPlayers'],
+                    ['findPlayers', 'findSpeakers'],
                 );
                 const details = await ask('dm:deviceDetails', 'receivers.kino');
                 assert.equal(details.id, 'receivers.kino');

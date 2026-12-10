@@ -196,6 +196,55 @@
                 }
             }
         },
+        "_outputsTab": {
+            "type": "panel",
+            "label": "AirPlay outputs",
+            "items": {
+                "_outputsIntro": {
+                    "type": "staticText",
+                    "text": "The opposite direction: a URL written to airplay-receiver.0.outputs.<name>.url plays on an AirPlay speaker of the network (an AV receiver, AirPort Express, a speaker with AirPlay); empty stops. Other adapters such as webradio can use these states as players. One row per speaker, or tick them under \"Find AirPlay speakers\" in the tab Devices. AirPlay 1 and AirPlay 2 speakers work; an Apple TV, HomePod or Mac plays only with its AirPlay access set to \"Everyone\", and a speaker with a password is not supported.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "outputs": {
+                    "type": "table",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "Active",
+                            "width": "8%",
+                            "default": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name in ioBroker",
+                            "width": "32%",
+                            "default": ""
+                        },
+                        {
+                            "type": "autocompleteSendTo",
+                            "attr": "device",
+                            "title": "AirPlay speaker",
+                            "width": "60%",
+                            "command": "listOutputDevices",
+                            "freeSolo": true,
+                            "default": ""
+                        }
+                    ]
+                }
+            }
+        },
         "_settingsTab": {
             "type": "panel",
             "label": "Settings",
