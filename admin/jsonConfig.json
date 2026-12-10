@@ -229,17 +229,92 @@
                             "type": "text",
                             "attr": "name",
                             "title": "Name in ioBroker",
-                            "width": "32%",
+                            "width": "27%",
                             "default": ""
                         },
                         {
                             "type": "autocompleteSendTo",
                             "attr": "device",
                             "title": "AirPlay speaker",
-                            "width": "60%",
+                            "width": "50%",
                             "command": "listOutputDevices",
                             "freeSolo": true,
                             "default": ""
+                        },
+                        {
+                            "type": "number",
+                            "attr": "delay",
+                            "title": "Delay (ms)",
+                            "width": "15%",
+                            "min": -500,
+                            "max": 2000,
+                            "default": 0
+                        }
+                    ]
+                },
+                "_delayHint": {
+                    "type": "staticText",
+                    "text": "Delay (ms): this speaker plays later by so much, to bring the speakers of a group together by ear (e.g. +120 for an AV receiver that plays before a soundbar; -500 … 2000). The latency a speaker reports itself (Audio-Latency) is evened out in a group without it.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "joinSameUrl": {
+                    "type": "checkbox",
+                    "label": "Outputs with the same URL play in sync",
+                    "help": "Same URL in sync: an output that gets the URL another output plays joins that stream and plays in sync with it (each speaker keeps its own volume and delay). Off: every output plays its own stream.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_groupsIntro": {
+                    "type": "staticText",
+                    "text": "Groups (multiroom): the outputs of a group play the same stream in sync, each after its own fixed delay of about 2 s. A group gets the same states as an output (outputs.<group>.url, volume, stop, playing). A speaker plays one thing at a time: when a group starts, its outputs stop; when one of them is used on its own, it leaves the group, which plays on.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "groups": {
+                    "type": "table",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "Active",
+                            "width": "8%",
+                            "default": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name in ioBroker",
+                            "width": "32%",
+                            "default": ""
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "attr": "members",
+                            "title": "AirPlay outputs of the group",
+                            "width": "60%",
+                            "command": "listOutputs",
+                            "multiple": true,
+                            "noTranslation": true,
+                            "default": []
                         }
                     ]
                 }

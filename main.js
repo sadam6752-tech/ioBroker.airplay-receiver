@@ -27,6 +27,7 @@ const {
     addRows,
     presetFor,
     normalizeOutputs,
+    normalizeGroups,
     addOutputRows,
     volumeLevel,
     scaleVolume,
@@ -80,8 +81,23 @@ class AirplayReceiver extends utils.Adapter {
         /** @type {ErrorDigest | null} one warning per network outage instead of one per mDNS packet */
         this.mdnsErrors = null;
         this.httpPort = 0;
-        /** @type {Map<string, {cfg: import('./lib/config').OutputConfig, out: AirPlayOutput}>} AirPlay outputs by id */
+        /**
+         * AirPlay outputs and output groups by id; `members` = ids of the outputs of a group, null for one speaker. An
+         * output has no stream of its own (`out` null): it plays in one of `streams`.
+         *
+         * @type {Map<string, {cfg: import('./lib/config').OutputConfig, out: AirPlayOutput | null, members: string[] | null}>}
+         */
         this.outputs = new Map();
+        /**
+         * What the outputs play: one stream per URL; an output that gets a URL another one plays joins its stream and
+         * plays in sync with it.
+         *
+         * @type {Array<{out: AirPlayOutput, url: string, ids: Set<string>}>}
+         */
+        this.streams = [];
+        this.ffmpegPath = '';
+        /** @type {Map<string, number>} volume state of every output, 0 … 100 (its share in a group) */
+        this.outputVolumes = new Map();
         /** @type {DeviceBrowser | null} the AirPlay speakers of the network (for the outputs) */
         this.browser = null;
         /** @type {unknown} */
@@ -241,42 +257,255 @@ class AirplayReceiver extends utils.Adapter {
         // the speakers of the network, for the outputs and for "Find AirPlay speakers" in the tab Devices
         this.browser = new DeviceBrowser(e => this.log.debug(`mDNS (outputs): ${e.message}`));
         const { outputs, problems } = normalizeOutputs(this.config.outputs);
-        for (const p of problems) {
+        const { groups, problems: groupProblems } = normalizeGroups(this.config.groups, outputs);
+        for (const p of [...problems, ...groupProblems]) {
             this.log.warn(`AirPlay output skipped: ${p}`);
         }
-        await this.createOutputObjects(outputs);
+        const nameOf = (/** @type {string} */ id) => outputs.find(o => o.id === id)?.name || id;
+        /** @type {import('./lib/config').OutputConfig[]} */
+        const groupCfgs = groups.map(g => ({ id: g.id, name: g.name, device: g.members.map(nameOf).join(' + ') }));
+        await this.createOutputObjects([...outputs, ...groupCfgs]);
+        this.ffmpegPath = ffmpegPath;
         for (const cfg of outputs) {
+            // it plays in a stream of `streams` once it gets a URL
+            this.outputs.set(cfg.id, { cfg, out: null, members: null });
+        }
+        groups.forEach((g, i) => {
+            const members = g.members.map(
+                id => /** @type {import('./lib/config').OutputConfig} */ (outputs.find(o => o.id === id)),
+            );
             const out = new AirPlayOutput({
-                name: cfg.name,
+                name: g.name,
                 ffmpegPath,
                 log: this.log,
                 timers: this.timers,
-                resolve: () => {
-                    const d = this.browser?.find(cfg.device);
-                    return d ? { name: cfg.name, host: d.host, port: d.port, txt: d.txt } : null;
-                },
+                // every speaker of the group gets the same frames with the same RTP time: they play in sync
+                // its own volume is its share of the group volume
+                members: () => members.map(c => this.memberOf(c)),
             });
-            out.on('playing', playing => {
-                void this.setState(`outputs.${cfg.id}.playing`, { val: playing, ack: true });
-                // the url state shows what plays: the URL while it plays, empty once it stopped
-                void this.setState(`outputs.${cfg.id}.url`, { val: playing ? out.url : '', ack: true });
-                this.log.info(`${cfg.name}: ${playing ? `playing ${out.url}` : 'stopped'}`);
-            });
-            out.on('error', msg => this.log.warn(`${cfg.name}: ${msg}`));
-            this.outputs.set(cfg.id, { cfg, out });
-        }
+            this.wireOutput(groupCfgs[i], out, g.members);
+        });
         if (outputs.length) {
             await this.subscribeStatesAsync('outputs.*');
             this.log.info(`AirPlay outputs: ${outputs.map(o => `${o.name} → ${o.device}`).join(', ')}`);
+            if (groups.length) {
+                this.log.info(`AirPlay groups: ${groupCfgs.map(g => `${g.name} = ${g.device}`).join(', ')}`);
+            }
             this.foundTimer = this.setInterval(() => void this.updateFound(), 15_000);
             this.setTimeout(() => void this.updateFound(), 5_000);
         }
     }
 
+    /**
+     * Keeps the states of an output or group in step with it.
+     *
+     * @param {import('./lib/config').OutputConfig} cfg - Output (for a group: its name and members as device)
+     * @param {AirPlayOutput} out - Output
+     * @param {string[] | null} members - Ids of the outputs of a group, null for one speaker
+     */
+    wireOutput(cfg, out, members) {
+        out.on('playing', playing => {
+            void this.setState(`outputs.${cfg.id}.playing`, { val: playing, ack: true });
+            // the url state shows what plays: the URL while it plays, empty once it stopped
+            void this.setState(`outputs.${cfg.id}.url`, { val: playing ? out.url : '', ack: true });
+            this.log.info(`${cfg.name}: ${playing ? `playing ${out.url}` : 'stopped'}`);
+        });
+        out.on('error', msg => this.log.warn(`${cfg.name}: ${msg}`));
+        this.outputs.set(cfg.id, { cfg, out, members });
+    }
+
+    /**
+     * @param {import('./lib/config').OutputConfig} cfg - Output
+     * @returns {import('./lib/airplay-output').Member} Its speaker for a stream: address now, delay, volume as share
+     */
+    memberOf(cfg) {
+        const d = this.browser?.find(cfg.device);
+        return {
+            name: cfg.name,
+            device: d ? { name: cfg.name, host: d.host, port: d.port, txt: d.txt } : null,
+            delayMs: cfg.delayMs || 0,
+            gain: (this.outputVolumes.get(cfg.id) ?? 50) / 100,
+        };
+    }
+
+    /**
+     * @param {string} id - Output
+     * @returns {{out: AirPlayOutput, url: string, ids: Set<string>} | undefined} The stream it plays in
+     */
+    streamOf(id) {
+        return this.streams.find(s => s.ids.has(id));
+    }
+
+    /**
+     * @param {string} id - Output
+     * @param {boolean} playing - It plays
+     * @param {string} url - What
+     */
+    showOutput(id, playing, url) {
+        void this.setState(`outputs.${id}.playing`, { val: playing, ack: true });
+        void this.setState(`outputs.${id}.url`, { val: playing ? url : '', ack: true });
+    }
+
+    /**
+     * An output plays a URL. When another output plays the same URL, it joins that stream: the same frames with the
+     * same RTP time, in sync (unless "same URL in sync" is switched off); otherwise it gets a stream of its own.
+     *
+     * @param {string} id - Output
+     * @param {string} url - URL
+     */
+    async playOutput(id, url) {
+        const cfg = /** @type {import('./lib/config').OutputConfig} */ (this.outputs.get(id)?.cfg);
+        const current = this.streamOf(id);
+        if (current?.url === url && current.out.active) {
+            this.showOutput(id, current.out.playing, url);
+            return;
+        }
+        // the stream is chosen before the first await: outputs that get the same URL at almost the same moment
+        // (webradio writes several players at once) end up in one stream
+        current?.ids.delete(id);
+        const host =
+            this.config.joinSameUrl !== false ? this.streams.find(s => s.url === url && s.ids.size) : undefined;
+        const stream = host || this.newStream(cfg, url);
+        stream.ids.add(id);
+        if (current) {
+            await this.detach(current, id);
+        }
+        await this.freeSpeakers(id);
+        if (host) {
+            try {
+                await host.out.addMember(this.memberOf(cfg));
+            } catch (e) {
+                host.ids.delete(id);
+                throw e;
+            }
+            const others = [...host.ids].filter(x => x !== id).map(x => this.outputs.get(x)?.cfg.name || x);
+            this.log.info(`${cfg.name}: playing ${url} in sync with ${others.join(', ') || '-'}`);
+            if (host.out.playing && host.ids.has(id)) {
+                this.showOutput(id, true, url);
+            }
+            return;
+        }
+        try {
+            // the volume of a speaker is its own: the stream volume stays 100 %
+            await stream.out.play(url, 100);
+        } catch (e) {
+            this.streams = this.streams.filter(s => s !== stream);
+            for (const x of stream.ids) {
+                if (x !== id) {
+                    this.showOutput(x, false, '');
+                }
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * @param {import('./lib/config').OutputConfig} cfg - Output that starts it
+     * @param {string} url - URL
+     * @returns {{out: AirPlayOutput, url: string, ids: Set<string>}} A new stream (in `streams`, no output yet)
+     */
+    newStream(cfg, url) {
+        /** @type {{out: AirPlayOutput, url: string, ids: Set<string>}} */
+        const stream = {
+            url,
+            ids: new Set(),
+            out: new AirPlayOutput({
+                name: cfg.name,
+                ffmpegPath: this.ffmpegPath,
+                log: this.log,
+                timers: this.timers,
+                // every output of this stream: the frames go to all with the same RTP time
+                members: () =>
+                    [...stream.ids].map(x =>
+                        this.memberOf(/** @type {import('./lib/config').OutputConfig} */ (this.outputs.get(x)?.cfg)),
+                    ),
+            }),
+        };
+        this.streams.push(stream);
+        stream.out.on('playing', playing => {
+            for (const x of stream.ids) {
+                this.showOutput(x, playing, url);
+            }
+            const names = [...stream.ids].map(x => this.outputs.get(x)?.cfg.name || x).join(', ');
+            if (names) {
+                this.log.info(`${names}: ${playing ? `playing ${url}` : 'stopped'}`);
+            }
+            if (!playing) {
+                this.streams = this.streams.filter(s => s !== stream);
+            }
+        });
+        stream.out.on('error', msg => this.log.warn(`${cfg.name}: ${msg}`));
+        return stream;
+    }
+
+    /**
+     * An output stops: it leaves its stream; the others in it play on, an empty stream ends.
+     *
+     * @param {string} id - Output
+     */
+    async leaveStream(id) {
+        const stream = this.streamOf(id);
+        stream?.ids.delete(id);
+        if (stream) {
+            await this.detach(stream, id);
+        }
+        this.showOutput(id, false, '');
+    }
+
+    /**
+     * @param {{out: AirPlayOutput, url: string, ids: Set<string>}} stream - Stream the output was taken out of
+     * @param {string} id - Output
+     */
+    async detach(stream, id) {
+        if (!stream.ids.size) {
+            this.streams = this.streams.filter(s => s !== stream);
+            await stream.out.stop();
+        } else {
+            await stream.out.dropMember(this.outputs.get(id)?.cfg.name || id);
+        }
+    }
+
+    /**
+     * A speaker plays one thing at a time: before an output or group plays, the outputs and groups that share a
+     * speaker with it stop (a single output) or play on without that speaker (a group).
+     *
+     * @param {string} id - Output or group that starts
+     */
+    async freeSpeakers(id) {
+        const entry = this.outputs.get(id);
+        if (!entry) {
+            return;
+        }
+        const mine = entry.members || [id];
+        // outputs of a group that starts leave what they play on their own
+        if (entry.members) {
+            for (const m of entry.members) {
+                if (this.streamOf(m)) {
+                    await this.leaveStream(m);
+                }
+            }
+        }
+        // groups that use one of these speakers play on without it
+        for (const [otherId, other] of this.outputs) {
+            if (otherId === id || !other.members || !other.out?.playing) {
+                continue;
+            }
+            for (const s of mine.filter(x => other.members?.includes(x))) {
+                await other.out.dropMember(this.outputs.get(s)?.cfg.name || s);
+            }
+        }
+    }
+
     /** Writes `outputs.<id>.found`: is the speaker in the network. */
     async updateFound() {
-        for (const { cfg } of this.outputs.values()) {
-            const found = !!this.browser?.find(cfg.device);
+        for (const { cfg, members } of this.outputs.values()) {
+            // a group: at least one of its speakers
+            const found = members
+                ? members.some(id => {
+                      const c = this.outputs.get(id)?.cfg;
+                      return !!c && !!this.browser?.find(c.device);
+                  })
+                : !!this.browser?.find(cfg.device);
             await this.setState(`outputs.${cfg.id}.found`, { val: found, ack: true }).catch(() => undefined);
         }
     }
@@ -334,9 +563,11 @@ class AirplayReceiver extends utils.Adapter {
             }
             await this.setState(`outputs.${o.id}.url`, { val: '', ack: true });
             await this.setState(`outputs.${o.id}.playing`, { val: false, ack: true });
-            if (!(await this.getStateAsync(`outputs.${o.id}.volume`))) {
+            const vol = await this.getStateAsync(`outputs.${o.id}.volume`);
+            if (!vol) {
                 await this.setState(`outputs.${o.id}.volume`, { val: 50, ack: true });
             }
+            this.outputVolumes.set(o.id, Number.isFinite(Number(vol?.val)) ? Number(vol?.val) : 50);
         }
         await this.removeStale('outputs', keep);
     }
@@ -360,19 +591,44 @@ class AirplayReceiver extends utils.Adapter {
         try {
             if (m[2] === 'url') {
                 const url = String(state.val ?? '').trim();
+                if (!out) {
+                    // an output: it joins the stream of the same URL or gets its own (chosen before any await)
+                    const job = (url ? this.playOutput(cfg.id, url) : this.leaveStream(cfg.id)).then(
+                        () => null,
+                        (/** @type {Error} */ e) => e,
+                    );
+                    await this.setState(id, { val: url, ack: true });
+                    const failed = await job;
+                    if (failed) {
+                        throw failed;
+                    }
+                    return;
+                }
                 await this.setState(id, { val: url, ack: true });
                 if (!url) {
                     await out.stop();
                     return;
                 }
                 const v = Number((await this.getStateAsync(`outputs.${cfg.id}.volume`))?.val);
+                await this.freeSpeakers(cfg.id);
                 await out.play(url, Number.isFinite(v) ? v : 50);
             } else if (m[2] === 'volume') {
                 const v = Math.round(Math.max(0, Math.min(100, Number(state.val) || 0)));
                 await this.setState(id, { val: v, ack: true });
-                await out.setVolume(v);
+                if (out) {
+                    await out.setVolume(v); // a group: all its speakers
+                    return;
+                }
+                this.outputVolumes.set(cfg.id, v);
+                // an output: its speaker in its stream, and its share in a group that plays
+                await this.streamOf(cfg.id)?.out.setGain(cfg.name, v / 100);
+                for (const other of this.outputs.values()) {
+                    if (other.members?.includes(cfg.id) && other.out?.playing) {
+                        await other.out.setGain(cfg.name, v / 100);
+                    }
+                }
             } else {
-                await out.stop();
+                await (out ? out.stop() : this.leaveStream(cfg.id));
                 await this.setState(id, { val: false, ack: true });
             }
         } catch (e) {
@@ -386,15 +642,23 @@ class AirplayReceiver extends utils.Adapter {
      *   playing: boolean, model: string}>} The AirPlay outputs for the tab Devices
      */
     outputInfo() {
-        return [...this.outputs.values()].map(({ cfg, out }) => {
+        return [...this.outputs.values()].map(({ cfg, out, members }) => {
+            if (members) {
+                const found = members.some(id => {
+                    const c = this.outputs.get(id)?.cfg;
+                    return !!c && !!this.browser?.find(c.device);
+                });
+                return { cfg, host: '', port: 0, found, playing: !!out?.playing, model: '', group: true };
+            }
             const d = this.browser?.find(cfg.device);
             return {
                 cfg,
                 host: d?.host || '',
                 port: d?.port || 0,
                 found: !!d,
-                playing: out.playing,
+                playing: !!this.streamOf(cfg.id)?.out.playing,
                 model: d?.model || '',
+                group: false,
             };
         });
     }
@@ -1028,6 +1292,15 @@ class AirplayReceiver extends utils.Adapter {
             if (obj.command === 'help') {
                 // what the adapter is and which states an AI agent reads (lib/help.js)
                 answer(helpAnswer());
+            } else if (obj.command === 'listOutputs') {
+                // the outputs of the table, for the member list of a group
+                const rows = Array.isArray(this.config.outputs) ? this.config.outputs : [];
+                answer(
+                    rows
+                        .map(r => String(r?.name || r?.device || '').trim())
+                        .filter(Boolean)
+                        .map(n => ({ label: n, value: n })),
+                );
             } else if (obj.command === 'listOutputDevices') {
                 // the AirPlay speakers of the network, for the output table
                 answer((this.browser?.list() || []).map(d => ({ label: `${d.name} (${d.host})`, value: d.instance })));
@@ -1057,8 +1330,12 @@ class AirplayReceiver extends utils.Adapter {
             this.clearInterval(/** @type {ioBroker.Interval} */ (this.foundTimer));
             this.foundTimer = null;
             for (const { out } of this.outputs.values()) {
-                await out.stop();
+                await out?.stop();
             }
+            for (const stream of this.streams) {
+                await stream.out.stop();
+            }
+            this.streams = [];
             this.outputs.clear();
             this.browser?.close();
             this.browser = null;

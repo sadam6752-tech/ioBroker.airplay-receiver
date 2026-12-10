@@ -56,7 +56,11 @@ tests.integration(path.join(__dirname, '..'), {
                         urlHost: '127.0.0.1',
                         idleStop: 3,
                         // an AirPlay output whose speaker is not in the network
-                        outputs: [{ enabled: true, name: 'Onkyo', device: '000000000000@Onkyo-Test' }],
+                        outputs: [
+                            { enabled: true, name: 'Onkyo', device: '000000000000@Onkyo-Test' },
+                            { enabled: true, name: 'JBL', device: '000000000001@JBL-Test' },
+                        ],
+                        groups: [{ enabled: true, name: 'Erdgeschoss', members: ['Onkyo', 'JBL'] }],
                     },
                 });
                 await harness.startAdapterAndWait(true);
@@ -149,6 +153,23 @@ tests.integration(path.join(__dirname, '..'), {
                 assert.equal(await state('airplay-receiver.0.outputs.onkyo.playing'), false);
                 await harness.states.setStateAsync('airplay-receiver.0.outputs.onkyo.volume', { val: 72, ack: false });
                 assert.equal(await waitFor('airplay-receiver.0.outputs.onkyo.volume', v => v === 72), 72);
+
+                // a group gets the same states; without any of its speakers in the network it refuses a URL too
+                const group = await harness.objects.getObjectAsync('airplay-receiver.0.outputs.erdgeschoss');
+                assert.equal(group?.common?.desc, 'Onkyo + JBL');
+                const gurl = await harness.objects.getObjectAsync('airplay-receiver.0.outputs.erdgeschoss.url');
+                assert.equal(gurl?.common?.role, 'media.url');
+                await harness.states.setStateAsync('airplay-receiver.0.outputs.erdgeschoss.url', {
+                    val: 'http://127.0.0.1:1/none.mp3',
+                    ack: false,
+                });
+                const until = Date.now() + 10_000;
+                let gs;
+                do {
+                    await new Promise(r => setTimeout(r, 200));
+                    gs = await harness.states.getStateAsync('airplay-receiver.0.outputs.erdgeschoss.url');
+                } while (!(gs?.ack && gs.val === '') && Date.now() < until);
+                assert.deepEqual([gs?.val, gs?.ack], ['', true]);
             });
 
             it('answers the Device Manager (dm:instanceInfo, dm:deviceDetails) and still answers "help"', async function () {

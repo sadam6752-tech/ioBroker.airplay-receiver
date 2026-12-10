@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "airplay-receiver",
-        "version": "0.2.1",
+        "version": "0.3.0",
         "news": {
+            "0.3.0": {
+                "en": "Multiroom: groups of AirPlay outputs play one stream in sync (AirPlay 1 and 2 mixed); outputs that get the same URL join one stream without a group; delay (ms) per output; each speaker keeps its own volume, also in a group",
+                "de": "Multiroom: Gruppen von AirPlay-Ausgängen spielen einen Stream synchron (AirPlay 1 und 2 gemischt); Ausgänge mit derselben URL schließen sich ohne Gruppe einem Stream an; Verzögerung (ms) pro Ausgang; jeder Lautsprecher behält seine eigene Lautstärke, auch in einer Gruppe",
+                "ru": "Мультирум: группы выходов AirPlay играют один поток синхронно (AirPlay 1 и 2 вместе); выходы с одинаковым URL присоединяются к одному потоку без группы; задержка (мс) для каждого выхода; у каждой колонки своя громкость, также в группе",
+                "pt": "Multiroom: grupos de saídas AirPlay tocam um fluxo sincronizado (AirPlay 1 e 2 misturados); saídas que recebem o mesmo URL juntam-se a um fluxo sem grupo; atraso (ms) por saída; cada altifalante mantém o seu próprio volume, também num grupo",
+                "nl": "Multiroom: groepen AirPlay-uitgangen spelen één stream synchroon (AirPlay 1 en 2 gemengd); uitgangen met dezelfde URL sluiten zonder groep aan bij één stream; vertraging (ms) per uitgang; elke luidspreker houdt zijn eigen volume, ook in een groep",
+                "fr": "Multiroom : les groupes de sorties AirPlay jouent un flux en synchronisation (AirPlay 1 et 2 mélangés) ; les sorties qui reçoivent la même URL rejoignent un flux sans groupe ; délai (ms) par sortie ; chaque enceinte garde son propre volume, aussi dans un groupe",
+                "it": "Multiroom: i gruppi di uscite AirPlay riproducono un flusso sincronizzato (AirPlay 1 e 2 insieme); le uscite che ricevono lo stesso URL si uniscono a un flusso senza gruppo; ritardo (ms) per uscita; ogni altoparlante mantiene il proprio volume, anche in un gruppo",
+                "es": "Multiroom: los grupos de salidas AirPlay reproducen un flujo sincronizado (AirPlay 1 y 2 mezclados); las salidas que reciben la misma URL se unen a un flujo sin grupo; retardo (ms) por salida; cada altavoz conserva su propio volumen, también en un grupo",
+                "pl": "Multiroom: grupy wyjść AirPlay odtwarzają jeden strumień synchronicznie (AirPlay 1 i 2 razem); wyjścia z tym samym URL dołączają do jednego strumienia bez grupy; opóźnienie (ms) dla każdego wyjścia; każdy głośnik zachowuje własną głośność, także w grupie",
+                "uk": "Мультирум: групи виходів AirPlay грають один потік синхронно (AirPlay 1 і 2 разом); виходи з однаковим URL приєднуються до одного потоку без групи; затримка (мс) для кожного виходу; кожна колонка має власну гучність, також у групі",
+                "zh-cn": "多房间：AirPlay 输出组同步播放同一音频流（可混用 AirPlay 1 和 2）；收到相同 URL 的输出无需分组即加入同一音频流；每个输出可设延迟（毫秒）；每个扬声器保留自己的音量，在组中也是如此"
+            },
             "0.2.1": {
                 "en": "AirPlay outputs: switching to a new URL no longer clears the url state, so webradio shows what plays and its stop works; no shutdown warning while an output plays",
                 "de": "AirPlay-Ausgänge: Der Wechsel zu einer neuen URL leert den url-State nicht mehr, sodass webradio anzeigt, was läuft, und sein Stopp funktioniert; keine Warnung beim Beenden, während ein Ausgang spielt",
@@ -80,19 +93,6 @@
                 "pl": "Obiekty usuniętego głośnika są zachowywane, gdy jeden z jego stanów ma ustawienia History, InfluxDB, SQL lub inne własne ustawienia; log je wymienia, a ustawienia o tym informują",
                 "uk": "Об'єкти видаленої колонки зберігаються, якщо один з її станів має налаштування History, InfluxDB, SQL або інші власні налаштування; лог їх називає, а в налаштуваннях є підказка",
                 "zh-cn": "如果已删除扬声器的某个状态带有 History、InfluxDB、SQL 或其他自定义设置，则保留其对象；日志会列出这些状态，设置中也有提示"
-            },
-            "0.1.3": {
-                "en": "No gap of silence in the music after the process stood still for a moment; the state connected of a speaker has the role indicator; the stream choice Auto is translated; a stop during the start no longer logs an error",
-                "de": "Keine Lücke aus Stille in der Musik mehr, nachdem der Prozess kurz stillstand; der State connected eines Lautsprechers hat die Rolle indicator; die Stream-Auswahl Auto ist übersetzt; ein Stopp während des Starts schreibt keinen Fehler mehr ins Log",
-                "ru": "Нет больше паузы из тишины в музыке после короткой остановки процесса; состояние connected колонки получило роль indicator; выбор потока «Авто» переведён; остановка во время запуска больше не пишет ошибку в лог",
-                "pt": "Já não há uma falha de silêncio na música depois de o processo parar por um momento; o estado connected de um altifalante tem a função indicator; a escolha de stream Automático está traduzida; uma paragem durante o arranque já não regista um erro",
-                "nl": "Geen gat van stilte meer in de muziek nadat het proces even stilstond; de state connected van een luidspreker heeft de rol indicator; de streamkeuze Automatisch is vertaald; een stop tijdens het starten logt geen fout meer",
-                "fr": "Plus de trou de silence dans la musique après un bref arrêt du processus ; l'état connected d'une enceinte a le rôle indicator ; le choix de flux Automatique est traduit ; un arrêt pendant le démarrage n'écrit plus d'erreur dans le journal",
-                "it": "Nessun buco di silenzio nella musica dopo che il processo si è fermato per un momento; lo stato connected di un altoparlante ha il ruolo indicator; la scelta dello stream Automatico è tradotta; uno stop durante l'avvio non registra più un errore",
-                "es": "Ya no hay un hueco de silencio en la música después de que el proceso se detuviera un momento; el estado connected de un altavoz tiene el rol indicator; la opción de stream Automático está traducida; una parada durante el arranque ya no registra un error",
-                "pl": "Brak przerwy ciszy w muzyce po krótkim zatrzymaniu procesu; stan connected głośnika ma rolę indicator; wybór strumienia Automatycznie jest przetłumaczony; zatrzymanie podczas uruchamiania nie zapisuje już błędu w logu",
-                "uk": "Більше немає паузи з тиші в музиці після короткої зупинки процесу; стан connected колонки отримав роль indicator; вибір потоку «Авто» перекладено; зупинка під час запуску більше не пише помилку в лог",
-                "zh-cn": "进程短暂停顿后，音乐中不再出现静音间隙；扬声器的 connected 状态改用 indicator 角色；流选项“自动”已翻译；启动期间停止不再在日志中记录错误"
             }
         },
         "titleLang": {
@@ -175,6 +175,8 @@
     "native": {
         "receivers": [],
         "outputs": [],
+        "groups": [],
+        "joinSameUrl": true,
         "autoDiscover": true,
         "assistantInstance": "assistant.0",
         "port": 8095,

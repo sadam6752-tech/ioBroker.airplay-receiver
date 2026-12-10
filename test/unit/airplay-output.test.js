@@ -9,7 +9,7 @@ const { PassThrough } = require('node:stream');
 const http = require('node:http');
 const { AirPlayOutput, HttpSource, deviceOf, ffmpegArgs, displayName, OWN_MODEL } = require('../../lib/airplay-output');
 const { alacFrame, FRAME_LENGTH } = require('../../lib/raop-sender');
-const { normalizeOutputs, addOutputRows } = require('../../lib/config');
+const { normalizeOutputs, normalizeGroups, addOutputRows } = require('../../lib/config');
 const { outputCardOf, AirplayDeviceManagement } = require('../../lib/device-management');
 const { DM_TEXTS } = require('../../lib/dm-texts');
 
@@ -24,8 +24,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** A sender that records what it gets */
 class FakeSender extends EventEmitter {
-    constructor(device) {
+    constructor(device, opts) {
         super();
+        this.opts = opts;
         this.device = device;
         this.frames = [];
         this.syncs = 0;
@@ -37,6 +38,10 @@ class FakeSender extends EventEmitter {
         this.rtp = rtp;
         this.volume = volume;
         FakeSender.last = this;
+        FakeSender.all.push(this);
+        if (FakeSender.refuse?.(this.device)) {
+            throw new Error(`${this.device.name} refused`);
+        }
     }
     get needsFirstSync() {
         return this.firstSync;
@@ -55,6 +60,9 @@ class FakeSender extends EventEmitter {
         this.stopped = true;
     }
 }
+
+FakeSender.all = [];
+FakeSender.refuse = null;
 
 /** A fake ffmpeg: stdout is fed by the test */
 function fakeSpawn() {
@@ -276,6 +284,251 @@ describe('AirPlay outputs', function () {
         assert.deepEqual(playing.at(-1), [false, '/tmp/b.mp3']);
     });
 
+    describe('groups (multiroom)', () => {
+        // the reconnect waits of 10 s and 30 s are shortened, the 4 ms clock stays
+        const fast = { ...timers, setTimeout: (cb, ms) => setTimeout(cb, ms > 100 ? 80 : ms) };
+        const dev = name => ({ name, host: `10.0.0.${name.length}`, port: 5000, txt: { et: '0' } });
+        /** @param {Record<string, boolean>} present - Which speakers are found */
+        const group = present => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            FakeSender.refuse = null;
+            const out = new AirPlayOutput({
+                name: 'Erdgeschoss',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers: fast,
+                members: () => ['Onkyo', 'JBL'].map(n => ({ name: n, device: present[n] === false ? null : dev(n) })),
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (FakeSender),
+            });
+            return { out, procs: f.procs };
+        };
+        const byName = name => FakeSender.all.filter(s => s.device.name === name);
+
+        it('sends every frame with the same RTP time to every speaker, each with its first sync', async () => {
+            const { out, procs } = group({});
+            await out.play('/tmp/radio.mp3', 40);
+            const [onkyo] = byName('Onkyo');
+            const [jbl] = byName('JBL');
+            assert.equal(onkyo.rtp, jbl.rtp, 'both start at the same RTP time');
+            assert.equal(out.senders.size, 2);
+            procs[0].stdout.write(pcm(5, 40));
+            await sleep(300);
+            assert.ok(onkyo.frames.length > 10);
+            const n = Math.min(onkyo.frames.length, jbl.frames.length);
+            for (let i = 0; i < n; i++) {
+                assert.equal(onkyo.frames[i][0], jbl.frames[i][0]);
+                assert.ok(onkyo.frames[i][1].equals(jbl.frames[i][1]));
+            }
+            assert.ok(onkyo.syncs >= 1 && jbl.syncs >= 1);
+            await out.setVolume(70);
+            assert.deepEqual([onkyo.volume, jbl.volume], [70, 70]);
+            await out.stop();
+            assert.ok(onkyo.stopped && jbl.stopped);
+        });
+
+        it('a speaker added to a running stream joins at its RTP time and gets the same frames', async () => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            FakeSender.refuse = null;
+            const ids = ['Onkyo'];
+            const out = new AirPlayOutput({
+                name: 'Onkyo',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers,
+                members: () => ids.map(n => ({ name: n, device: dev(n) })),
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (FakeSender),
+            });
+            await out.play('/tmp/radio.mp3', 100);
+            f.procs[0].stdout.write(pcm(5, 40));
+            await sleep(200);
+            const [onkyo] = byName('Onkyo');
+            ids.push('JBL');
+            const at = out.nextRtp;
+            await out.addMember({ name: 'JBL', device: dev('JBL'), gain: 0.3 });
+            const [jbl] = byName('JBL');
+            assert.ok(jbl.rtp !== onkyo.rtp && Math.abs(jbl.rtp - at) < 352 * 10, 'joins now, not at the start');
+            assert.equal(jbl.volume, 30, 'its own volume');
+            assert.equal(f.procs.length, 1, 'no second ffmpeg');
+            await sleep(200);
+            const first = jbl.frames[0][0];
+            assert.ok(
+                onkyo.frames.some(([rtp]) => rtp === first),
+                'the same RTP times as the first speaker',
+            );
+            // added a second time: nothing new
+            await out.addMember({ name: 'JBL', device: dev('JBL') });
+            assert.equal(byName('JBL').length, 1);
+            // the last speaker that leaves ends the stream
+            await out.dropMember('Onkyo');
+            assert.ok(out.playing);
+            await out.dropMember('JBL');
+            assert.ok(!out.playing);
+        });
+
+        it('a speaker added while the play starts is connected once', async () => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            FakeSender.refuse = null;
+            const ids = ['Onkyo'];
+            const out = new AirPlayOutput({
+                name: 'Onkyo',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers,
+                members: () => ids.map(n => ({ name: n, device: dev(n) })),
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (FakeSender),
+            });
+            const playing = out.play('/tmp/radio.mp3', 100);
+            // the main adapter puts it into the speakers first, then adds it
+            ids.push('JBL');
+            await Promise.all([playing, out.addMember({ name: 'JBL', device: dev('JBL') })]);
+            assert.equal(byName('JBL').length, 1);
+            assert.deepEqual([...out.senders.keys()].sort(), ['JBL', 'Onkyo']);
+            assert.equal(byName('JBL')[0].rtp, byName('Onkyo')[0].rtp);
+            await out.stop();
+        });
+
+        it('plays without a speaker that is not found or does not connect', async () => {
+            const a = group({ JBL: false });
+            await a.out.play('/tmp/radio.mp3', 40);
+            assert.deepEqual([...a.out.senders.keys()], ['Onkyo']);
+            await a.out.stop();
+            const b = group({});
+            FakeSender.refuse = d => d.name === 'Onkyo';
+            await b.out.play('/tmp/radio.mp3', 40);
+            assert.deepEqual([...b.out.senders.keys()], ['JBL']);
+            await b.out.stop();
+            const c = group({ Onkyo: false, JBL: false });
+            await assert.rejects(c.out.play('/tmp/radio.mp3', 40), /none of the speakers is found/);
+        });
+
+        it('a speaker that is lost joins again at the running RTP time; the others play on', async () => {
+            const { out } = group({});
+            const errors = [];
+            out.on('error', e => errors.push(e));
+            await out.play('/tmp/radio.mp3', 40);
+            const [jbl] = byName('JBL');
+            await sleep(100);
+            jbl.emit('failed', 'connection lost');
+            assert.deepEqual([...out.senders.keys()], ['Onkyo']);
+            assert.equal(out.playing, true);
+            await sleep(300);
+            const again = byName('JBL')[1];
+            assert.ok(again, 'connected again');
+            assert.ok(out.senders.has('JBL'));
+            assert.ok((again.rtp - jbl.rtp) >>> 0 > 0, 'it joins at the running RTP time, not at the start');
+            assert.deepEqual(errors, []);
+            await out.stop();
+        });
+
+        it('a speaker taken for something else leaves the group; with none left the group stops', async () => {
+            const { out } = group({});
+            const playing = [];
+            out.on('playing', p => playing.push(p));
+            await out.play('/tmp/radio.mp3', 40);
+            await out.dropMember('JBL');
+            assert.ok(byName('JBL')[0].stopped);
+            assert.deepEqual([...out.senders.keys()], ['Onkyo']);
+            await sleep(200);
+            assert.equal(byName('JBL').length, 1, 'it is not connected again');
+            await out.dropMember('Onkyo');
+            assert.deepEqual(playing, [true, false]);
+        });
+
+        it('evens out the latency the speakers report and passes the delay set per speaker', async () => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            const latency = { Onkyo: 11025, JBL: 22050 };
+            class LatencySender extends FakeSender {
+                async connect(rtp, volume) {
+                    await super.connect(rtp, volume);
+                    this.audioLatency = latency[this.device.name];
+                    this.autoDelayFrames = 0;
+                }
+            }
+            const out = new AirPlayOutput({
+                name: 'Erdgeschoss',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers,
+                members: () => [
+                    { name: 'Onkyo', device: dev('Onkyo'), delayMs: 120 },
+                    { name: 'JBL', device: dev('JBL') },
+                ],
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (LatencySender),
+            });
+            await out.play('/tmp/radio.mp3', 40);
+            // the one that holds less plays the difference later
+            assert.equal(out.senders.get('Onkyo').autoDelayFrames, 11025);
+            assert.equal(out.senders.get('JBL').autoDelayFrames, 0);
+            // the delay set by the user goes to the sender of that speaker
+            assert.equal(out.senders.get('Onkyo').opts.delayMs, 120);
+            assert.equal(out.senders.get('JBL').opts.delayMs, 0);
+            await out.stop();
+        });
+
+        it('gives every speaker of a group its own share of the group volume', async () => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            FakeSender.refuse = null;
+            const out = new AirPlayOutput({
+                name: 'Erdgeschoss',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers,
+                members: () => [
+                    { name: 'Onkyo', device: dev('Onkyo'), gain: 0.6 },
+                    { name: 'JBL', device: dev('JBL'), gain: 1 },
+                ],
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (FakeSender),
+            });
+            await out.play('/tmp/radio.mp3', 40);
+            const onkyo = out.senders.get('Onkyo');
+            const jbl = out.senders.get('JBL');
+            assert.deepEqual([onkyo.volume, jbl.volume], [24, 40]);
+            await out.setVolume(50);
+            assert.deepEqual([onkyo.volume, jbl.volume], [30, 50]);
+            // its own volume changes while the group plays
+            await out.setGain('JBL', 0.5);
+            assert.deepEqual([onkyo.volume, jbl.volume], [30, 25]);
+            await out.stop();
+        });
+
+        it('reads the group table: members by name or id, at least two, no clash with an output', () => {
+            const outputs = [
+                { id: 'onkyo', name: 'Onkyo', device: 'A@Onkyo' },
+                { id: 'jbl_bar', name: 'JBL Bar', device: 'B@JBL' },
+                { id: 'pioneer', name: 'Pioneer', device: 'C@Pioneer' },
+            ];
+            const { groups, problems } = normalizeGroups(
+                [
+                    { enabled: true, name: 'Erdgeschoss', members: ['Onkyo', 'jbl_bar', 'Onkyo'] },
+                    { enabled: true, name: 'Alle', members: 'Onkyo, JBL Bar; Pioneer' },
+                    { enabled: true, name: 'Oben', members: { 0: 'JBL Bar', 1: 'Pioneer' } },
+                    { enabled: true, name: 'Allein', members: ['Onkyo'] },
+                    { enabled: true, name: 'Onkyo', members: ['Onkyo', 'Pioneer'] },
+                    { enabled: true, name: 'Fremd', members: ['Onkyo', 'Sonos'] },
+                    { enabled: false, name: 'Aus', members: ['Onkyo', 'Pioneer'] },
+                ],
+                outputs,
+            );
+            assert.deepEqual(groups, [
+                { id: 'erdgeschoss', name: 'Erdgeschoss', members: ['onkyo', 'jbl_bar'] },
+                { id: 'alle', name: 'Alle', members: ['onkyo', 'jbl_bar', 'pioneer'] },
+                { id: 'oben', name: 'Oben', members: ['jbl_bar', 'pioneer'] },
+            ]);
+            assert.equal(problems.length, 4);
+            assert.ok(problems.some(p => /"Sonos" is no AirPlay output/.test(p)));
+        });
+    });
+
     it('takes AirPlay speakers from mDNS and leaves the receivers of this adapter out', () => {
         const onkyo = deviceOf({
             name: '0009B0E1218A@Onkyo TX-NR555',
@@ -306,14 +559,15 @@ describe('AirPlay outputs', function () {
     it('reads the output table and adds found speakers to it', () => {
         const { outputs, problems } = normalizeOutputs([
             { enabled: true, name: 'Wohnzimmer', device: '0009B0E1218A@Onkyo TX-NR555' },
-            { enabled: true, name: '', device: 'AABB@Pioneer VSX-921' },
+            { enabled: true, name: '', device: 'AABB@Pioneer VSX-921', delay: 5000 },
             { enabled: true, name: 'Wohnzimmer', device: 'X@Y' },
             { enabled: true, name: 'Leer', device: '' },
             { enabled: false, name: 'Aus', device: 'Z@Z' },
         ]);
         assert.deepEqual(outputs, [
-            { id: 'wohnzimmer', name: 'Wohnzimmer', device: '0009B0E1218A@Onkyo TX-NR555' },
-            { id: 'pioneer_vsx-921', name: 'Pioneer VSX-921', device: 'AABB@Pioneer VSX-921' },
+            { id: 'wohnzimmer', name: 'Wohnzimmer', device: '0009B0E1218A@Onkyo TX-NR555', delayMs: 0 },
+            // a delay is kept within -500 … 2000 ms
+            { id: 'pioneer_vsx-921', name: 'Pioneer VSX-921', device: 'AABB@Pioneer VSX-921', delayMs: 2000 },
         ]);
         assert.equal(problems.length, 2);
         const { rows, added } = addOutputRows(

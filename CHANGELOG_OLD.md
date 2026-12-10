@@ -2,6 +2,13 @@
 
 The README keeps the changelog of the last five versions; older entries move here.
 
+### 0.1.5 (2026-11-18)
+
+- (sadam6752-tech) A network outage writes one mDNS warning instead of one per packet (25 in 18 s when the router
+  restarted); the repeats are counted, and one info line says when mDNS works again
+
+Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
+
 ### 0.1.4 (2026-11-16)
 
 - (sadam6752-tech) The objects of a removed speaker are kept when one of its states has History, InfluxDB, SQL or

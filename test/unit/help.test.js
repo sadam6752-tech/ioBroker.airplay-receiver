@@ -15,7 +15,7 @@ const ioPackage = JSON.parse(fs.readFileSync(path.join(root, 'io-package.json'),
 /** Commands main.js answers, from `obj.command === '<name>'` */
 const handled = [...main.matchAll(/obj\.command === '([^']+)'/g)].map(m => m[1]);
 /** Commands that only serve the admin settings and are left out of the help on purpose */
-const ADMIN_ONLY = ['listUrlStates', 'listOutputDevices'];
+const ADMIN_ONLY = ['listUrlStates', 'listOutputDevices', 'listOutputs'];
 
 describe('help', () => {
     it('answers { help, commands: [{ command, write }] }', () => {

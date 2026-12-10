@@ -159,7 +159,26 @@ at most once a minute.
   AirPlay and HomeKit → Allow Access; Mac: Allow AirPlay for); otherwise the log says
   `pair-setup: 470 Connection Authorization Required`.
 - A speaker with a password (`pw=true`) or a PIN is not supported.
-- The outputs play one after the other, not in sync with each other (no multiroom yet).
+- **Groups (multiroom):** in the tab **AirPlay outputs**, a group names two or more outputs. It gets the same states
+  below `outputs.<group>` and plays one stream on all its speakers in sync: one ffmpeg, one clock, every frame with
+  the same RTP time to every speaker, each playing it after its own fixed delay of about 2 s (AirPlay 1 and
+  AirPlay 2 speakers can be mixed). A speaker that is lost or stops by itself joins again at the running point; a
+  speaker that is not found is left out and the others play. A speaker plays one thing at a time: when a group
+  starts, its outputs stop; an output used on its own leaves the group, which plays on.
+- **Same URL in sync (no group needed):** an output that gets the URL another output plays already joins that stream
+  and plays in sync with it, starting at the running point; each speaker keeps its own volume and delay. So a player
+  such as webradio adds a speaker to what plays by writing the same URL to its output, and takes it out with an empty
+  url; the others play on. The option **Outputs with the same URL play in sync** in the tab AirPlay outputs (on by
+  default) switches this off: then every output plays its own stream.
+- **Volume in a group:** the volume of the group sets all its speakers together; the volume of a member output is its
+  share of it: speaker volume = group volume × output volume / 100. Set e.g. the louder speaker's output to 60 % and
+  the other to 100 %, then the group slider moves both while they stay balanced; the slider on a member's card
+  changes that speaker alone, also while the group plays. Played on its own, an output uses its volume as usual.
+- **Bringing a group together:** every speaker adds a delay of its own (DSP of an AV receiver, buffer of a soundbar)
+  that the protocol does not tell exactly, so speakers of different makes can be tens to a few hundred milliseconds
+  apart, AirPlay 1 and AirPlay 2 speakers in particular. The column _Delay (ms)_ of an output makes it play that much
+  later (-500 … 2000 ms): set it by ear for the speaker that plays first. Where speakers report their latency in the
+  RECORD answer (`Audio-Latency`), a group evens it out by itself.
 
 The web stream is fetched by the adapter itself and handed to ffmpeg through a pipe: the static ffmpeg builds crash on
 some Linux hosts as soon as they open a URL on their own.
@@ -247,6 +266,17 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
     ### **WORK IN PROGRESS**
 -->
 
+### 0.3.0 (2026-12-10)
+
+- (sadam6752-tech) Groups of AirPlay outputs (multiroom): one stream on several AirPlay speakers in sync, with the same
+  states as an output; a lost speaker joins again at the running point, an output used on its own leaves the group
+- (sadam6752-tech) Delay (ms) per output to bring the speakers of a group together by ear; a latency the speakers
+  report (Audio-Latency) is evened out by itself
+- (sadam6752-tech) In a group, the volume of each member output is its share of the group volume, so speakers of
+  different loudness can be evened out
+- (sadam6752-tech) Outputs that get the same URL play one stream in sync, without a group: a speaker joins what plays
+  at the running point and keeps its own volume (option "Outputs with the same URL play in sync", on by default)
+
 ### 0.2.1 (2026-12-10)
 
 - (sadam6752-tech) AirPlay outputs: switching to a new URL while one plays no longer clears the url state (webradio
@@ -280,13 +310,6 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
   address in both adapters) on one line
 - (sadam6752-tech) A state of a player that no longer exists (e.g. a deleted satellite) is warned once in the log and
   marked on its card, instead of a warning for every write
-
-### 0.1.5 (2026-11-18)
-
-- (sadam6752-tech) A network outage writes one mDNS warning instead of one per packet (25 in 18 s when the router
-  restarted); the repeats are counted, and one info line says when mDNS works again
-
-Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
 ## License
 

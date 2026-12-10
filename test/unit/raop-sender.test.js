@@ -80,6 +80,32 @@ describe('AirPlay 1 sender (outputs)', function () {
         assert.ok(ntpNow() >= a);
     });
 
+    it('shifts the sync packets by the delay of the speaker (it plays that much later)', () => {
+        const sent = [];
+        const make = delayMs => {
+            const s = new RaopSender(
+                { name: 'T', host: '127.0.0.1', port: 1, txt: {} },
+                { log: quiet, timers, delayMs },
+            );
+            s.streaming = true;
+            s.controlPort = 1;
+            s.send = p => sent.push(p);
+            return s;
+        };
+        make(0).sendSync(100000);
+        make(100).sendSync(100000);
+        const s = make(0);
+        s.autoDelayFrames = 441;
+        s.sendSync(100000);
+        const [plain, delayed, auto] = sent;
+        assert.equal(plain.readUInt32BE(16), 100000);
+        assert.equal(plain.readUInt32BE(4), 100000 - 11025);
+        // 100 ms = 4410 samples earlier counts as "now"
+        assert.equal(delayed.readUInt32BE(16), 100000 - 4410);
+        assert.equal(delayed.readUInt32BE(4), 100000 - 4410 - 11025);
+        assert.equal(auto.readUInt32BE(16), 100000 - 441);
+    });
+
     for (const [et, encrypted] of /** @type {const} */ ([
         ['0,4', false],
         ['0,1', true],
@@ -110,6 +136,7 @@ describe('AirPlay 1 sender (outputs)', function () {
                 const rtp = 1000;
                 await sender.connect(rtp, 40);
                 assert.equal(sender.encrypt, encrypted);
+                assert.equal(sender.audioLatency, 11025, 'Audio-Latency of RECORD is read');
                 const sent = [];
                 for (let n = 0; n < 60; n++) {
                     const frame = alacFrame(pcmOf(n * 1000));

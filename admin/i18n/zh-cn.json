@@ -33,5 +33,11 @@
     "AirPlay outputs": "AirPlay 输出",
     "The opposite direction: a URL written to airplay-receiver.0.outputs.<name>.url plays on an AirPlay speaker of the network (an AV receiver, AirPort Express, a speaker with AirPlay); empty stops. Other adapters such as webradio can use these states as players. One row per speaker, or tick them under \"Find AirPlay speakers\" in the tab Devices. AirPlay 1 and AirPlay 2 speakers work; an Apple TV, HomePod or Mac plays only with its AirPlay access set to \"Everyone\", and a speaker with a password is not supported.": "反方向：写入 airplay-receiver.0.outputs.<名称>.url 的 URL 会在网络中的 AirPlay 扬声器（功放、AirPort Express、带 AirPlay 的音箱）上播放；留空即停止。webradio 等其他适配器可以把这些状态当作播放器使用。每个扬声器一行，或在“设备”选项卡的“查找 AirPlay 扬声器”中勾选。AirPlay 1 和 AirPlay 2 扬声器均可使用；Apple TV、HomePod 或 Mac 只有在 AirPlay 访问权限设为“所有人”时才能播放，不支持设有密码的扬声器。",
     "Name in ioBroker": "ioBroker 中的名称",
-    "AirPlay speaker": "AirPlay 扬声器"
+    "AirPlay speaker": "AirPlay 扬声器",
+    "Groups (multiroom): the outputs of a group play the same stream in sync, each after its own fixed delay of about 2 s. A group gets the same states as an output (outputs.<group>.url, volume, stop, playing). A speaker plays one thing at a time: when a group starts, its outputs stop; when one of them is used on its own, it leaves the group, which plays on.": "组（多房间）：组内的输出同步播放同一个流，每个都有约 2 秒的固定延迟。组拥有与输出相同的状态（outputs.<组>.url、volume、stop、playing）。一个扬声器同一时间只播放一项内容：组开始播放时，其输出会停止；若其中一个被单独使用，它会离开该组，组继续播放。",
+    "AirPlay outputs of the group": "组内的 AirPlay 输出",
+    "Delay (ms)": "延迟（毫秒）",
+    "Delay (ms): this speaker plays later by so much, to bring the speakers of a group together by ear (e.g. +120 for an AV receiver that plays before a soundbar; -500 … 2000). The latency a speaker reports itself (Audio-Latency) is evened out in a group without it.": "延迟（毫秒）：该扬声器延后相应时间播放，用于凭听感对齐组内扬声器（例如比条形音箱先出声的功放设 +120；-500 … 2000）。扬声器自身报告的延迟（Audio-Latency）在组内会自动补偿，无需设置。",
+    "Outputs with the same URL play in sync": "相同 URL 的输出同步播放",
+    "Same URL in sync: an output that gets the URL another output plays joins that stream and plays in sync with it (each speaker keeps its own volume and delay). Off: every output plays its own stream.": "相同 URL 同步：如果某个输出收到另一个输出正在播放的 URL，它会加入该音频流并与其同步播放（每个扬声器保留自己的音量和延迟）。关闭：每个输出播放各自的音频流。"
 }

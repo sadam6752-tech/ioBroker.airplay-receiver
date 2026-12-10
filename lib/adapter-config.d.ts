@@ -5,9 +5,10 @@
 import { native } from '../io-package.json';
 
 // the table is empty in io-package.json, so its row type is declared here
-type _AdapterConfig = Omit<typeof native, 'receivers' | 'outputs'> & {
+type _AdapterConfig = Omit<typeof native, 'receivers' | 'outputs' | 'groups'> & {
     receivers: Array<Record<string, any>>;
     outputs: Array<Record<string, any>>;
+    groups: Array<Record<string, any>>;
 };
 
 // Augment the globally declared type ioBroker.AdapterConfig
