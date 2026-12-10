@@ -258,6 +258,24 @@ describe('AirPlay outputs', function () {
         await out.stop();
     });
 
+    it('switches from one URL to the next without "stopped" in between', async () => {
+        const { out, procs } = output();
+        const playing = [];
+        out.on('playing', p => playing.push([p, out.url]));
+        await out.play('/tmp/a.mp3', 50);
+        const first = FakeSender.last;
+        await out.play('/tmp/b.mp3', 50);
+        assert.ok(first.stopped, 'the first stream ended');
+        assert.equal(procs[0].exitCode, 0);
+        assert.deepEqual(playing, [
+            [true, '/tmp/a.mp3'],
+            [true, '/tmp/b.mp3'],
+        ]);
+        assert.equal(out.playing, true);
+        await out.stop();
+        assert.deepEqual(playing.at(-1), [false, '/tmp/b.mp3']);
+    });
+
     it('takes AirPlay speakers from mDNS and leaves the receivers of this adapter out', () => {
         const onkyo = deviceOf({
             name: '0009B0E1218A@Onkyo TX-NR555',

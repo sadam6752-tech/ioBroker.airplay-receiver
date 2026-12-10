@@ -258,9 +258,9 @@ class AirplayReceiver extends utils.Adapter {
             });
             out.on('playing', playing => {
                 void this.setState(`outputs.${cfg.id}.playing`, { val: playing, ack: true });
-                if (!playing) {
-                    void this.setState(`outputs.${cfg.id}.url`, { val: '', ack: true });
-                }
+                // the url state shows what plays: the URL while it plays, empty once it stopped
+                void this.setState(`outputs.${cfg.id}.url`, { val: playing ? out.url : '', ack: true });
+                this.log.info(`${cfg.name}: ${playing ? `playing ${out.url}` : 'stopped'}`);
             });
             out.on('error', msg => this.log.warn(`${cfg.name}: ${msg}`));
             this.outputs.set(cfg.id, { cfg, out });
@@ -367,7 +367,6 @@ class AirplayReceiver extends utils.Adapter {
                 }
                 const v = Number((await this.getStateAsync(`outputs.${cfg.id}.volume`))?.val);
                 await out.play(url, Number.isFinite(v) ? v : 50);
-                this.log.info(`${cfg.name}: playing ${url}`);
             } else if (m[2] === 'volume') {
                 const v = Math.round(Math.max(0, Math.min(100, Number(state.val) || 0)));
                 await this.setState(id, { val: v, ack: true });

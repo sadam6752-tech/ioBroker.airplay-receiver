@@ -2,6 +2,12 @@
 
 The README keeps the changelog of the last five versions; older entries move here.
 
+### 0.1.4 (2026-11-16)
+
+- (sadam6752-tech) The objects of a removed speaker are kept when one of its states has History, InfluxDB, SQL or
+  other custom settings; the log names them, and the settings say so
+- (sadam6752-tech) The README links the older changes in CHANGELOG_OLD.md
+
 ### 0.1.3 (2026-11-13)
 
 - (sadam6752-tech) No gap of silence in the music after the process stood still for a moment (e.g. a slow start of

@@ -247,6 +247,13 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
     ### **WORK IN PROGRESS**
 -->
 
+### 0.2.1 (2026-12-10)
+
+- (sadam6752-tech) AirPlay outputs: switching to a new URL while one plays no longer clears the url state (webradio
+  took the output for stopped and its stop button did nothing); the url state shows the URL that plays
+- (sadam6752-tech) No warning "setTimeout called, but adapter is shutting down" when the adapter stops while an output
+  plays
+
 ### 0.2.0 (2026-12-10)
 
 - (sadam6752-tech) AirPlay outputs: a URL written to `outputs.<name>.url` plays on an AirPlay speaker of the network,
@@ -278,12 +285,6 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
 
 - (sadam6752-tech) A network outage writes one mDNS warning instead of one per packet (25 in 18 s when the router
   restarted); the repeats are counted, and one info line says when mDNS works again
-
-### 0.1.4 (2026-11-16)
-
-- (sadam6752-tech) The objects of a removed speaker are kept when one of its states has History, InfluxDB, SQL or
-  other custom settings; the log names them, and the settings say so
-- (sadam6752-tech) The README links the older changes in CHANGELOG_OLD.md
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

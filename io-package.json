@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "airplay-receiver",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "news": {
+            "0.2.1": {
+                "en": "AirPlay outputs: switching to a new URL no longer clears the url state, so webradio shows what plays and its stop works; no shutdown warning while an output plays",
+                "de": "AirPlay-Ausgänge: Der Wechsel zu einer neuen URL leert den url-State nicht mehr, sodass webradio anzeigt, was läuft, und sein Stopp funktioniert; keine Warnung beim Beenden, während ein Ausgang spielt",
+                "ru": "Выходы AirPlay: переключение на новый URL больше не очищает состояние url, поэтому webradio показывает, что играет, и его стоп работает; нет предупреждения при остановке, пока выход играет",
+                "pt": "Saídas AirPlay: mudar para um novo URL já não limpa o estado url, por isso o webradio mostra o que toca e o seu parar funciona; sem aviso ao terminar enquanto uma saída toca",
+                "nl": "AirPlay-uitgangen: overschakelen naar een nieuwe URL maakt de url-state niet meer leeg, zodat webradio toont wat speelt en de stop werkt; geen waarschuwing bij het afsluiten terwijl een uitgang speelt",
+                "fr": "Sorties AirPlay : passer à une nouvelle URL ne vide plus l'état url, webradio affiche donc ce qui est lu et son arrêt fonctionne ; plus d'avertissement à l'arrêt pendant qu'une sortie joue",
+                "it": "Uscite AirPlay: il passaggio a un nuovo URL non svuota più lo stato url, così webradio mostra cosa è in riproduzione e il suo stop funziona; nessun avviso all'arresto mentre un'uscita suona",
+                "es": "Salidas AirPlay: cambiar a una nueva URL ya no vacía el estado url, así webradio muestra lo que suena y su parada funciona; sin aviso al detenerse mientras una salida suena",
+                "pl": "Wyjścia AirPlay: przełączenie na nowy URL nie czyści już stanu url, więc webradio pokazuje, co gra, a jego stop działa; brak ostrzeżenia przy zatrzymaniu, gdy wyjście gra",
+                "uk": "Виходи AirPlay: перемикання на новий URL більше не очищає стан url, тож webradio показує, що грає, і його стоп працює; немає попередження під час зупинки, поки вихід грає",
+                "zh-cn": "AirPlay 输出：切换到新 URL 时不再清空 url 状态，webradio 能显示正在播放的内容且其停止功能正常；输出播放时停止适配器不再出现警告"
+            },
             "0.2.0": {
                 "en": "AirPlay outputs: a URL written to outputs.<name>.url plays on an AirPlay speaker of the network, over AirPlay 1 (AV receiver) or AirPlay 2 (e.g. JBL BAR, Apple TV with access Everyone); volume, stop, a tab for the outputs and Find AirPlay speakers in the tab Devices",
                 "de": "AirPlay-Ausgänge: Eine in outputs.<Name>.url geschriebene URL spielt auf einem AirPlay-Lautsprecher im Netz, über AirPlay 1 (AV-Receiver) oder AirPlay 2 (z. B. JBL BAR, Apple TV mit Zugriff Jeder); Lautstärke, Stopp, ein Reiter für die Ausgänge und AirPlay-Lautsprecher suchen im Reiter Geräte",
@@ -80,19 +93,6 @@
                 "pl": "Brak przerwy ciszy w muzyce po krótkim zatrzymaniu procesu; stan connected głośnika ma rolę indicator; wybór strumienia Automatycznie jest przetłumaczony; zatrzymanie podczas uruchamiania nie zapisuje już błędu w logu",
                 "uk": "Більше немає паузи з тиші в музиці після короткої зупинки процесу; стан connected колонки отримав роль indicator; вибір потоку «Авто» перекладено; зупинка під час запуску більше не пише помилку в лог",
                 "zh-cn": "进程短暂停顿后，音乐中不再出现静音间隙；扬声器的 connected 状态改用 indicator 角色；流选项“自动”已翻译；启动期间停止不再在日志中记录错误"
-            },
-            "0.1.2": {
-                "en": "Preset for the tile panels of ioBroker.satellite-display (stop, volume, title, FLAC); the stream is sent without chunked encoding, so ESPHome players no longer hang on stop",
-                "de": "Voreinstellung für die Kachel-Panels von ioBroker.satellite-display (Stopp, Lautstärke, Titel, FLAC); der Stream wird ohne Chunked-Kodierung gesendet, ESPHome-Player hängen beim Stoppen nicht mehr",
-                "ru": "Пресет для панелей плиток ioBroker.satellite-display (стоп, громкость, название, FLAC); поток отдаётся без chunked-кодирования, плееры ESPHome больше не зависают при остановке",
-                "pt": "Predefinição para os painéis de blocos do ioBroker.satellite-display (parar, volume, título, FLAC); o stream é enviado sem codificação chunked, os leitores ESPHome já não bloqueiam ao parar",
-                "nl": "Voorinstelling voor de tegelpanelen van ioBroker.satellite-display (stop, volume, titel, FLAC); de stream wordt zonder chunked-codering verzonden, ESPHome-spelers blijven niet meer hangen bij stoppen",
-                "fr": "Préréglage pour les panneaux de tuiles de ioBroker.satellite-display (arrêt, volume, titre, FLAC) ; le flux est envoyé sans codage chunked, les lecteurs ESPHome ne se bloquent plus à l'arrêt",
-                "it": "Preimpostazione per i pannelli di riquadri di ioBroker.satellite-display (stop, volume, titolo, FLAC); lo stream viene inviato senza codifica chunked, i lettori ESPHome non si bloccano più allo stop",
-                "es": "Ajuste predefinido para los paneles de mosaicos de ioBroker.satellite-display (parar, volumen, título, FLAC); el stream se envía sin codificación chunked, los reproductores ESPHome ya no se bloquean al parar",
-                "pl": "Ustawienie wstępne dla paneli kafelków ioBroker.satellite-display (stop, głośność, tytuł, FLAC); strumień jest wysyłany bez kodowania chunked, odtwarzacze ESPHome nie zawieszają się już przy zatrzymaniu",
-                "uk": "Пресет для панелей плиток ioBroker.satellite-display (стоп, гучність, назва, FLAC); потік надсилається без chunked-кодування, програвачі ESPHome більше не зависають при зупинці",
-                "zh-cn": "为 ioBroker.satellite-display 的磁贴面板提供预设（停止、音量、标题、FLAC）；音频流不再使用分块编码发送，ESPHome 播放器停止时不再卡住"
             }
         },
         "titleLang": {
