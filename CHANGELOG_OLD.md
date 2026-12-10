@@ -2,6 +2,17 @@
 
 The README keeps the changelog of the last five versions; older entries move here.
 
+### 0.1.6 (2026-11-25)
+
+- (sadam6752-tech) Answers the message `help` (`common.supportedMessages.help`): AI agents such as ioBroker.pi-agent
+  learn what the adapter does and which states tell what plays
+- (sadam6752-tech) New tab Devices (Device Manager): a card per speaker with playing or idle, the sender and its audio
+  format, the player it plays on, its volume and "End the AirPlay session"; the instance action "Find players" lists
+  the players of ioBroker.assistant and ioBroker.satellite-display that are not in the table yet, one device (same
+  address in both adapters) on one line
+- (sadam6752-tech) A state of a player that no longer exists (e.g. a deleted satellite) is warned once in the log and
+  marked on its card, instead of a warning for every write
+
 ### 0.1.5 (2026-11-18)
 
 - (sadam6752-tech) A network outage writes one mDNS warning instead of one per packet (25 in 18 s when the router

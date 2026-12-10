@@ -266,6 +266,11 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
     ### **WORK IN PROGRESS**
 -->
 
+### 0.3.1 (2026-12-10)
+
+- (sadam6752-tech) Same URL in sync: writing the URL again to an output whose speaker dropped out of the stream
+  connects it at once (before, it waited 10–30 s for the next try and the write did nothing)
+
 ### 0.3.0 (2026-12-10)
 
 - (sadam6752-tech) Groups of AirPlay outputs (multiroom): one stream on several AirPlay speakers in sync, with the same
@@ -299,17 +304,6 @@ same author under the MIT license. AirPlay is a trademark of Apple Inc.; this ad
   checkbox per player, and a speaker of the automatic search has "Take the found speakers into the speaker table"
 - (sadam6752-tech) A satellite without a display (e.g. an Echo Dot) no longer warns at every start: a preset title
   state that does not exist is switched off, and the settings explain `-` in the title state
-
-### 0.1.6 (2026-11-25)
-
-- (sadam6752-tech) Answers the message `help` (`common.supportedMessages.help`): AI agents such as ioBroker.pi-agent
-  learn what the adapter does and which states tell what plays
-- (sadam6752-tech) New tab Devices (Device Manager): a card per speaker with playing or idle, the sender and its audio
-  format, the player it plays on, its volume and "End the AirPlay session"; the instance action "Find players" lists
-  the players of ioBroker.assistant and ioBroker.satellite-display that are not in the table yet, one device (same
-  address in both adapters) on one line
-- (sadam6752-tech) A state of a player that no longer exists (e.g. a deleted satellite) is warned once in the log and
-  marked on its card, instead of a warning for every write
 
 ## License
 

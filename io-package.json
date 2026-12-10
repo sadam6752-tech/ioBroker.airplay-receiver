@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "airplay-receiver",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "news": {
+            "0.3.1": {
+                "en": "Same URL in sync: writing the URL again to an output whose speaker dropped out of the stream connects it at once",
+                "de": "Gleiche URL synchron: Wird die URL erneut in einen Ausgang geschrieben, dessen Lautsprecher aus dem Stream gefallen ist, verbindet er sich sofort wieder",
+                "ru": "Одинаковый URL синхронно: повторная запись URL в выход, чья колонка выпала из потока, сразу подключает её снова",
+                "pt": "Mesmo URL sincronizado: escrever o URL de novo numa saída cujo altifalante saiu do fluxo volta a ligá-lo de imediato",
+                "nl": "Zelfde URL synchroon: de URL opnieuw schrijven naar een uitgang waarvan de luidspreker uit de stream viel, verbindt hem meteen weer",
+                "fr": "Même URL synchronisée : réécrire l'URL dans une sortie dont l'enceinte a quitté le flux la reconnecte aussitôt",
+                "it": "Stesso URL sincronizzato: riscrivere l'URL in un'uscita il cui altoparlante è uscito dal flusso lo ricollega subito",
+                "es": "Misma URL sincronizada: volver a escribir la URL en una salida cuyo altavoz se cayó del flujo lo vuelve a conectar al instante",
+                "pl": "Ten sam URL synchronicznie: ponowny zapis URL do wyjścia, którego głośnik wypadł ze strumienia, od razu łączy go ponownie",
+                "uk": "Однаковий URL синхронно: повторний запис URL у вихід, чия колонка випала з потоку, одразу підключає її знову",
+                "zh-cn": "相同 URL 同步：向扬声器已掉出音频流的输出再次写入该 URL，会立即重新连接它"
+            },
             "0.3.0": {
                 "en": "Multiroom: groups of AirPlay outputs play one stream in sync (AirPlay 1 and 2 mixed); outputs that get the same URL join one stream without a group; delay (ms) per output; each speaker keeps its own volume, also in a group",
                 "de": "Multiroom: Gruppen von AirPlay-Ausgängen spielen einen Stream synchron (AirPlay 1 und 2 gemischt); Ausgänge mit derselben URL schließen sich ohne Gruppe einem Stream an; Verzögerung (ms) pro Ausgang; jeder Lautsprecher behält seine eigene Lautstärke, auch in einer Gruppe",
@@ -80,19 +93,6 @@
                 "pl": "Awaria sieci zapisuje jedno ostrzeżenie mDNS zamiast jednego na pakiet; powtórzenia są liczone, a jedna linia info informuje, kiedy mDNS znów działa",
                 "uk": "При обриві мережі пишеться одне попередження mDNS замість одного на кожен пакет; повтори рахуються, а один рядок info повідомляє, коли mDNS знову працює",
                 "zh-cn": "网络中断时只写一条 mDNS 警告，而不是每个数据包一条；重复错误会被计数，mDNS 恢复后写一条 info 日志"
-            },
-            "0.1.4": {
-                "en": "The objects of a removed speaker are kept when one of its states has History, InfluxDB, SQL or other custom settings; the log names them and the settings say so",
-                "de": "Die Objekte eines entfernten Lautsprechers bleiben erhalten, wenn einer seiner States History-, InfluxDB-, SQL- oder andere eigene Einstellungen hat; das Log nennt sie, und die Einstellungen weisen darauf hin",
-                "ru": "Объекты удалённой колонки сохраняются, если у одного из её состояний есть настройки History, InfluxDB, SQL или другие пользовательские настройки; лог их называет, а в настройках есть подсказка",
-                "pt": "Os objetos de um altifalante removido são mantidos quando um dos seus estados tem definições de History, InfluxDB, SQL ou outras definições próprias; o registo indica-os e as definições avisam",
-                "nl": "De objecten van een verwijderde luidspreker blijven behouden als een van zijn states History-, InfluxDB-, SQL- of andere eigen instellingen heeft; het log noemt ze en de instellingen melden het",
-                "fr": "Les objets d'une enceinte supprimée sont conservés lorsqu'un de ses états a des réglages History, InfluxDB, SQL ou d'autres réglages personnalisés ; le journal les nomme et les paramètres le signalent",
-                "it": "Gli oggetti di un altoparlante rimosso vengono mantenuti quando uno dei suoi stati ha impostazioni History, InfluxDB, SQL o altre impostazioni personalizzate; il log li elenca e le impostazioni lo segnalano",
-                "es": "Los objetos de un altavoz eliminado se conservan cuando uno de sus estados tiene ajustes de History, InfluxDB, SQL u otros ajustes propios; el registro los nombra y la configuración lo indica",
-                "pl": "Obiekty usuniętego głośnika są zachowywane, gdy jeden z jego stanów ma ustawienia History, InfluxDB, SQL lub inne własne ustawienia; log je wymienia, a ustawienia o tym informują",
-                "uk": "Об'єкти видаленої колонки зберігаються, якщо один з її станів має налаштування History, InfluxDB, SQL або інші власні налаштування; лог їх називає, а в налаштуваннях є підказка",
-                "zh-cn": "如果已删除扬声器的某个状态带有 History、InfluxDB、SQL 或其他自定义设置，则保留其对象；日志会列出这些状态，设置中也有提示"
             }
         },
         "titleLang": {

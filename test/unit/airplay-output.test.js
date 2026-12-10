@@ -369,6 +369,31 @@ describe('AirPlay outputs', function () {
             assert.ok(!out.playing);
         });
 
+        it('a speaker that dropped out is connected at once when it is added again', async () => {
+            const f = fakeSpawn();
+            FakeSender.all = [];
+            FakeSender.refuse = null;
+            const out = new AirPlayOutput({
+                name: 'Onkyo',
+                ffmpegPath: 'ffmpeg',
+                log: quiet,
+                timers,
+                members: () => ['Onkyo', 'JBL'].map(n => ({ name: n, device: dev(n) })),
+                spawn: /** @type {any} */ (f.spawn),
+                Sender: /** @type {any} */ (FakeSender),
+            });
+            await out.play('/tmp/radio.mp3', 100);
+            f.procs[0].stdout.write(pcm(5, 40));
+            await sleep(100);
+            byName('JBL')[0].emit('failed', 'lost');
+            assert.ok(!out.senders.has('JBL') && out.playing, 'the other plays on, JBL waits for its next try');
+            await out.addMember({ name: 'JBL', device: dev('JBL') });
+            assert.equal(byName('JBL').length, 2, 'connected again now, not in 10 s');
+            assert.ok(out.senders.has('JBL'));
+            assert.ok(byName('JBL')[1].rtp !== byName('Onkyo')[0].rtp, 'at the running point');
+            await out.stop();
+        });
+
         it('a speaker added while the play starts is connected once', async () => {
             const f = fakeSpawn();
             FakeSender.all = [];

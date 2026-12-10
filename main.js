@@ -357,6 +357,10 @@ class AirplayReceiver extends utils.Adapter {
         const cfg = /** @type {import('./lib/config').OutputConfig} */ (this.outputs.get(id)?.cfg);
         const current = this.streamOf(id);
         if (current?.url === url && current.out.active) {
+            // its speaker dropped out and waits for the next try (10 or 30 s): the same URL again connects it now
+            if (!current.out.senders.has(cfg.name)) {
+                await current.out.addMember(this.memberOf(cfg));
+            }
             this.showOutput(id, current.out.playing, url);
             return;
         }
