@@ -236,8 +236,8 @@ tests.integration(path.join(__dirname, '..'), {
                     assert.equal(url, `http://127.0.0.1:${HTTP_PORT}/gast.flac`);
                     assert.equal(await waitFor(`${SAT}.controls.player.volume`, v => v === 0.5), 0.5);
                     assert.equal(await waitFor(`${SAT}.controls.media_title`, v => v === 'Band – Song'), 'Band – Song');
-                    assert.equal(await state('airplay-receiver.0.receivers.gast.client'), 'Test iPhone');
-                    assert.equal(await state('airplay-receiver.0.receivers.gast.playing'), true);
+                    await waitFor('airplay-receiver.0.receivers.gast.client', v => v === 'Test iPhone');
+                    await waitFor('airplay-receiver.0.receivers.gast.playing', v => v === true);
 
                     // the satellite fetches the stream
                     const res = await fetch(url);
@@ -299,7 +299,8 @@ tests.integration(path.join(__dirname, '..'), {
                     assert.equal(await state(`${DUNE}.control.stop`), false);
                     assert.ok(((await reader?.read())?.value?.length || 0) > 0, 'no data during the pause');
                     await waitFor(`${DUNE}.control.stop`, v => v === true, 8000);
-                    assert.equal(await state('airplay-receiver.0.receivers.kino.playing'), false);
+                    // written at the same moment as the stop of the player, the order is open
+                    await waitFor('airplay-receiver.0.receivers.kino.playing', v => v === false);
                     await reader?.cancel().catch(() => undefined);
                     await sender.teardown();
                 } finally {
